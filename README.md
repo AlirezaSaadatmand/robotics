@@ -16,6 +16,16 @@ interfaces, and acceptance checks are in the [project specification](project.md)
 - View the target pose, current end-effector pose, and inverse kinematics
   status. Use the reset control to restore the initial pose.
 
+## Inverse Kinematics Error Handling
+
+The inverse kinematics solver should handle invalid or unreachable target poses safely.
+
+- **Workspace Validation:** Detect target positions outside the robot's reachable workspace.
+- **Joint Limit Checking:** Ensure all calculated joint angles remain within their configured limits.
+- **Singularity Detection:** Identify singular or near-singular configurations and warn the user.
+- **Last Valid Configuration:** Preserve the last valid joint configuration when inverse kinematics fails.
+- **GUI Feedback:** Display clear error and warning messages to inform the user about IK failures.
+
 ## Project layout
 
 ```text
