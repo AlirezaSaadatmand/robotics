@@ -60,7 +60,7 @@ python main.py
 
 | Member | Role | Core Responsibilities & Related Chapter | Target Module |
 | :--- | :--- | :--- | :--- |
-| **Member 1** (`[Name]`) | **Simulator & Forward Kinematics** | Set up the 3D simulation environment (UR5 model), camera, and joint angle updates (Chapter 3) | `simulation/`, `robotics/forward_kinematics.py` |
-| **Member 2** (`[Name]`) | **Math Core & Orientation** | Implement quaternion and $SE(3)$ transformations, incremental rotations, and gimbal lock prevention (Chapter 2) | `robotics/quaternion.py`, `robotics/transformations.py` |
-| **Member 3** (`[Name]`) | **Real-Time Inverse Kinematics** | Compute joint angles from the target pose in real time and handle workspace limits and singularities (Chapter 4) | `robotics/inverse_kinematics.py` |
-| **Member 4** (`ali-kmli`) | **UI & System Integration** | Build the Tkinter GUI (sliders and keyboard controls), main control loop, and final documentation | `gui/`, `main.py` |
+| **Member 1** (علیرضا سعادتمند) | **Simulator & Forward Kinematics** | Set up the 3D simulation environment (UR5 model), camera, and joint angle updates (Chapter 3) | `simulation/`, `robotics/forward_kinematics.py` |
+| **Member 2** (ابوالقضل شاکری) | **Math Core & Orientation** | Implement quaternion and $SE(3)$ transformations, incremental rotations, and gimbal lock prevention (Chapter 2) | `robotics/quaternion.py`, `robotics/transformations.py` |
+| **Member 3** (آرش گندوم کار) | **Real-Time Inverse Kinematics** | Compute joint angles from the target pose in real time and handle workspace limits and singularities (Chapter 4) | `robotics/inverse_kinematics.py` |
+| **Member 4** (علی کمالی فر, `ali-kmli`) | **UI & System Integration** | Build the Tkinter GUI (sliders and keyboard controls), main control loop, and final documentation | `gui/`, `main.py` |
