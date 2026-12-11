@@ -1,7 +1,7 @@
 import tkinter as tk
 from tkinter import ttk
 
-from .position_controls import create_position_slider
+from .position_controls import bind_position_keys, create_position_slider
 
 
 def create_window():
@@ -18,13 +18,14 @@ def create_window():
 
     initial_position = {"X": 0.0, "Y": 0.0, "Z": 0.0}
     sliders = {}
-
     for axis, initial_value in initial_position.items():
         slider = create_position_slider(
             window, axis, minimum=-0.5, maximum=0.5, initial=initial_value
         )
         slider.pack(fill="x", padx=12, pady=(0, 12))
         sliders[axis] = slider
+
+    bind_position_keys(window, sliders)
 
     def reset_position():
         for axis, initial_value in initial_position.items():
