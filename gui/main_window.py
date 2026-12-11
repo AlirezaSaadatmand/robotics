@@ -1,7 +1,7 @@
 import tkinter as tk
 from tkinter import ttk
 
-from .position_controls import create_position_slider, create_x_slider
+from .position_controls import create_position_slider
 
 
 def create_window():
@@ -16,15 +16,22 @@ def create_window():
     )
     status_label.pack(anchor="w")
 
-    x_slider = create_x_slider(
-        window, min_x=-0.5, max_x=0.5, initial_x=0.0
-    )
-    x_slider.pack(fill="x", padx=12, pady=(0, 12))
+    initial_position = {"X": 0.0, "Y": 0.0, "Z": 0.0}
+    sliders = {}
 
-    y_slider = create_position_slider(
-        window, "Y", minimum=-0.5, maximum=0.5, initial=0.0
-    )
-    y_slider.pack(fill="x", padx=12, pady=(0, 12))
+    for axis, initial_value in initial_position.items():
+        slider = create_position_slider(
+            window, axis, minimum=-0.5, maximum=0.5, initial=initial_value
+        )
+        slider.pack(fill="x", padx=12, pady=(0, 12))
+        sliders[axis] = slider
+
+    def reset_position():
+        for axis, initial_value in initial_position.items():
+            sliders[axis].set(initial_value)
+
+    reset_button = ttk.Button(window, text="Reset position", command=reset_position)
+    reset_button.pack(anchor="w", padx=12, pady=(0, 12))
 
     return window
 
