@@ -10,7 +10,6 @@ from .orientation_controls import create_orientation_controls
 
 def create_window(on_position_change=None, *, on_pose_change=None,
                   rotate=None, initial_pose=None):
-
     home = initial_pose if initial_pose is not None else Pose(
         (0.0, 0.0, 0.0), (0.0, 0.0, 0.0, 1.0)
     )
@@ -21,7 +20,7 @@ def create_window(on_position_change=None, *, on_pose_change=None,
     window.title("UR5 Virtual Teleoperation")
     window.minsize(360, 120)
 
-    status_label = ttk.Label(window, text="IK status: Waiting for target",
+    status_label = ttk.Label(window, name="ik_status", text="IK status: Waiting for target",
                              padding=12, wraplength=350)
     status_label.pack(anchor="w")
     sliders = {}
@@ -108,6 +107,53 @@ def create_window(on_position_change=None, *, on_pose_change=None,
     ttk.Button(buttons, text="Reset position", command=reset_position).pack(side="left", padx=(0, 5))
     ttk.Button(buttons, text="Reset orientation", command=reset_orientation).pack(side="left")
     schedule_update()
+    return window
+
+
+def create_integrated_window(orientation_model, kinematics, simulation, *, step_ms=16):
+
+    if not isinstance(step_ms, int) or step_ms <= 0:
+        raise ValueError("step_ms must be a positive integer")
+    home = kinematics.forward(tuple(simulation.get_joint_positions()))
+    target = None
+    last_status = "Waiting for target"
+
+    def receive_pose(pose):
+        nonlocal target
+        target = pose  
+        return "Target queued"
+
+    window = create_window(on_pose_change=receive_pose,
+                           rotate=orientation_model.rotate, initial_pose=home)
+    status = window.nametowidget("ik_status")
+
+    def tick():
+        nonlocal target, last_status
+        pose, target = target, None
+        try:
+            if pose is not None:
+                current = tuple(simulation.get_joint_positions())
+                result = kinematics.inverse(pose, current)
+                if result is None:
+                    last_status = "No IK solution — previous command retained"
+                else:
+                    joints = tuple(float(v) for v in result)
+                    if len(joints) != 6 or not all(math.isfinite(v) for v in joints):
+                        raise ValueError("IK must return six finite joint angles")
+                    simulation.set_joint_positions(joints)
+                    last_status = "IK solution sent to simulator"
+                status.configure(text=f"IK status: {last_status}")
+        except Exception as exc:
+            last_status = f"Integration error: {exc}"
+            status.configure(text=f"IK status: {last_status}")
+        try:
+            simulation.step()
+        except Exception as exc:
+            status.configure(text=f"IK status: Simulation stopped: {exc}")
+            return  
+        window.after(step_ms, tick)
+
+    window.after(step_ms, tick)
     return window
 
 
