@@ -8,7 +8,43 @@ simulator.
 The Python package scaffold is in place. Detailed requirements, module
 interfaces, and acceptance checks are in the [project specification](project.md).
 
-## Planned controls
+## Running the simulator
+
+Start the single-window simulator from the repository root:
+
+```sh
+python main.py
+```
+
+The robot view fills the window, with a compact controller sidebar on the
+right. On Linux/X11 the view embeds PyBullet's hardware-OpenGL window directly
+into the Tkinter window for smooth, full-resolution rendering with shadows and
+anti-aliasing. When native embedding is unavailable or fails, a fallback canvas
+renders with PyBullet's hardware EGL renderer when available (or the software
+renderer otherwise) and scales frames smoothly with Pillow.
+
+**Controller (`WASD` or on-screen buttons)**
+
+- `W` / `S`: jog the active joint positive / negative by 2°. Hold for smooth
+  continuous motion; the controller accelerates and brakes gently.
+- `A` / `D`: select the previous / next joint. Joint rows can also be clicked.
+- `R`: reset the robot to its home configuration.
+
+**Robot view (mouse)**
+
+- Left-drag: orbit the camera around the robot.
+- Right-drag or middle-drag: pan the view.
+- Mouse wheel: zoom in / out with a short eased transition.
+- Double-click: smoothly reset the camera to its default view.
+
+The sidebar also reports the forward-kinematics tool pose and compares it with
+the PyBullet model in real time. The complete Persian documentation (derivation,
+formulas, numerical examples, and formula-to-code map) is in
+[FORWARD_KINEMATICS.md](FORWARD_KINEMATICS.md). A print-ready version for
+generating a PDF (`Ctrl+P` → Save as PDF) is in
+[FORWARD_KINEMATICS.html](FORWARD_KINEMATICS.html).
+
+## Planned teleoperation controls
 
 - Adjust the target X, Y, and Z position with sliders or keyboard shortcuts.
 - Rotate the target about the robot base axes in small increments. A unit
@@ -31,30 +67,43 @@ The inverse kinematics solver should handle invalid or unreachable target poses 
 ```text
 .
 ├── project.md
+├── FORWARD_KINEMATICS.md         UR5 FK mathematics, examples, and code map (Persian)
+├── FORWARD_KINEMATICS.html       Print-ready Persian HTML for PDF export
 ├── requirements.txt
 ├── main.py                       Application entry point
 ├── config/
 │   └── robot_config.py           UR5 geometry, joint limits, and home configuration
 ├── gui/
 │   ├── main_window.py            Window, controls, and live feedback
+│   ├── robot_view.py             Embedded interactive PyBullet robot view
+│   ├── joint_controls.py         WASD controller sidebar
 │   ├── position_controls.py      Position sliders and keyboard input
 │   └── orientation_controls.py   Incremental rotation controls
 ├── robotics/
 │   ├── quaternion.py             Quaternion math and conversions
 │   ├── transformations.py       Pose and SE(3) operations
-│   ├── forward_kinematics.py      Joint angles to end-effector pose
+│   ├── forward_kinematics/      Modular FK package (same import path)
+│   │   ├── __init__.py          Public API
+│   │   ├── parameters.py        UR5 DH table and fixed frames
+│   │   ├── validation.py        Joint-angle validation
+│   │   ├── dh.py                Standard DH transform primitives
+│   │   ├── rotations.py         Rotation/quaternion/pose conversions
+│   │   ├── chain.py             Frame chain and tool pose
+│   │   └── jacobian.py          Geometric Jacobian
 │   └── inverse_kinematics.py      Target pose to joint angles
 └── simulation/
     ├── robot_model.py            UR5 model loading
-    ├── simulator.py              PyBullet scene and camera
-    └── robot_controller.py       Joint commands and motion updates
+    ├── simulator.py              Single-window simulator, scene, and loop
+    └── robot_controller.py       Joint commands and smooth motion updates
 ```
 
 ## Development setup
 
-The planned stack is Python with Tkinter for the GUI, NumPy for numerical
-operations, and PyBullet for visualization. Use a graphical desktop session
-with Tkinter available to run the interface.
+The stack is Python with Tkinter for the GUI, NumPy for numerical operations,
+and PyBullet for visualization. ``Pillow`` enables smooth frame scaling in the
+fallback canvas, and ``python-xlib`` is used on Linux/X11 to embed PyBullet's
+native OpenGL window; both are installed from ``requirements.txt``. Use a
+graphical desktop session with Tkinter available to run the interface.
 
 Run the application from the repository root once the entry point and
 dependency list are complete.
@@ -70,7 +119,7 @@ python main.py
 
 | Member | Role | Core Responsibilities & Related Chapter | Target Module |
 | :--- | :--- | :--- | :--- |
-| **Member 1** (علیرضا سعادتمند) | **Simulator & Forward Kinematics** | Set up the 3D simulation environment (UR5 model), camera, and joint angle updates (Chapter 3) | `simulation/`, `robotics/forward_kinematics.py` |
-| **Member 2** (ابوالقضل شاکری) | **Math Core & Orientation** | Implement quaternion and $SE(3)$ transformations, incremental rotations, and gimbal lock prevention (Chapter 2) | `robotics/quaternion.py`, `robotics/transformations.py` |
+| **Member 1** (علیرضا سعادتمند) | **Simulator & Forward Kinematics** | Set up the 3D simulation environment (UR5 model), camera, and joint angle updates (Chapter 3) | `simulation/`, `robotics/forward_kinematics/` |
+| **Member 2** (ابوالفضل شاکری) | **Math Core & Orientation** | Implement quaternion and $SE(3)$ transformations, incremental rotations, and gimbal lock prevention (Chapter 2) | `robotics/quaternion.py`, `robotics/transformations.py` |
 | **Member 3** (آرش گندم کار) | **Real-Time Inverse Kinematics** | Compute joint angles from the target pose in real time and handle workspace limits and singularities (Chapter 4) | `robotics/inverse_kinematics.py` |
 | **Member 4** (علی کمالی فر, `ali-kmli`) | **UI & System Integration** | Build the Tkinter GUI (sliders and keyboard controls), main control loop, and final documentation | `gui/`, `main.py` |

@@ -1,0 +1,1140 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>سینماتیک مستقیم UR5 — ریاضیات و پیاده‌سازی</title>
+<style>
+  @page { size: A4; margin: 15mm 14mm 17mm 14mm; }
+  * { box-sizing: border-box; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body {
+    margin: 0; background: #eef1f5; color: #1f2937;
+    font-family: "Vazirmatn", "Noto Sans Arabic", Tahoma, "DejaVu Sans", sans-serif;
+    font-size: 10.8pt; line-height: 1.88;
+  }
+  .page {
+    max-width: 920px; margin: 24px auto; padding: 42px 48px 54px;
+    background: #fff; border-radius: 10px; box-shadow: 0 8px 30px rgba(15,23,42,.09);
+  }
+  @media print {
+    body { background: #fff; font-size: 10.2pt; line-height: 1.8; }
+    .page { max-width: none; margin: 0; padding: 0; border-radius: 0; box-shadow: none; }
+    .print-hint { display: none !important; }
+    a { color: inherit; text-decoration: none; }
+  }
+  .print-hint {
+    background: #eef6ff; border: 1px solid #bfdbfe; border-right: 4px solid #2563eb;
+    border-radius: 6px; padding: 8px 12px; margin-bottom: 20px; font-size: 9.6pt; color: #1e3a5f;
+  }
+  .title-block { border-bottom: 2px solid #dbe4ef; padding-bottom: 12px; margin-bottom: 12px; }
+  .eyebrow { color: #2563eb; font-size: 9pt; font-weight: 700; margin-bottom: 4px; }
+  h1 { margin: 0 0 4px; font-size: 23pt; line-height: 1.35; color: #0f2a4a; font-weight: 800; }
+  .subtitle { font-size: 13pt; color: #3b5978; font-weight: 600; margin-bottom: 10px; }
+  .lead { margin: .4em 0 .6em; text-align: right; }
+  .meta { margin-top: 8px; color: #64748b; font-size: 9.4pt; }
+  h2 {
+    margin: 1.15em 0 .45em; padding-bottom: 4px; border-bottom: 2px solid #dbe4ef;
+    color: #12385f; font-size: 15pt; line-height: 1.5;
+    break-after: avoid; break-after: avoid-page; page-break-after: avoid;
+  }
+  h3 {
+    margin: .9em 0 .35em; color: #1e4e79; font-size: 11.6pt; line-height: 1.6;
+    break-after: avoid; break-after: avoid-page; page-break-after: avoid;
+  }
+  p { margin: .52em 0; text-align: right; }
+  ul, ol { margin: .5em 0 .7em; padding-right: 1.4em; padding-left: 0; }
+  li { margin: .3em 0; }
+  .toc {
+    background: #f8fafc; border: 1px solid #dbe4ef; border-radius: 8px;
+    padding: 9px 18px 7px; margin: 0 0 14px; break-inside: avoid;
+  }
+  .toc-title { font-weight: 700; color: #12385f; margin-bottom: 4px; }
+  .toc ol { list-style: none; padding: 0; margin: 0; columns: 2; column-gap: 28px; }
+  .toc li { margin: 2px 0; break-inside: avoid; }
+  .toc a { color: #1d4ed8; text-decoration: none; font-size: 9.7pt; }
+  .ltr, code, .eq { direction: ltr; unicode-bidi: isolate; }
+  code {
+    font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: .88em;
+    background: #eef2f7; color: #0f3a5f; padding: .06em .3em; border-radius: 4px;
+    white-space: normal; overflow-wrap: anywhere;
+  }
+  pre {
+    direction: ltr; text-align: left; white-space: pre-wrap; word-break: break-word;
+    background: #f4f7fb; border: 1px solid #d7e0ec; border-left: 4px solid #3b82f6;
+    border-radius: 6px; padding: 9px 12px; margin: .75em 0;
+    font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 9.1pt;
+    line-height: 1.62; color: #172033; break-inside: avoid;
+  }
+  pre code { background: transparent; padding: 0; font-size: inherit; white-space: inherit; border-radius: 0; }
+  pre.diagram { background: #fbfcfe; border-left-color: #94a3b8; line-height: 1.42; }
+  .eq {
+    font-family: "DejaVu Serif", "Times New Roman", serif; font-size: 11.2pt;
+    line-height: 1.75; text-align: center; background: #f8fafc;
+    border: 1px solid #e2e8f0; border-radius: 6px; padding: 8px 10px; margin: .75em 0;
+    break-inside: avoid; page-break-inside: avoid;
+  }
+  .eq .eq-line { display: block; }
+  .eq-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 20px; direction: ltr; }
+  .eq-grid > div { display: flex; align-items: center; justify-content: center; gap: .35em; flex-wrap: wrap; }
+  .eq i { font-style: italic; }
+  .mat {
+    display: inline-grid; gap: .22em .7em; padding: 2px 8px;
+    border-left: 1.5px solid #1f2937; border-right: 1.5px solid #1f2937;
+    border-radius: 2px; vertical-align: middle; margin: 0 4px; font-style: normal;
+  }
+  .mat > span { text-align: center; min-width: 1.1em; }
+  .m4 { grid-template-columns: repeat(4, auto); }
+  .m3 { grid-template-columns: repeat(3, auto); }
+  .formula-inline {
+    direction: ltr; unicode-bidi: isolate;
+    font-family: "DejaVu Serif", "Times New Roman", serif; white-space: nowrap;
+  }
+  .note {
+    background: #f0f7ff; border: 1px solid #bfdbfe; border-right: 4px solid #2563eb;
+    border-radius: 6px; padding: 9px 13px; margin: .9em 0; break-inside: avoid;
+  }
+  table {
+    width: 100%; border-collapse: collapse; margin: .7em 0 .95em;
+    font-size: 9.4pt; line-height: 1.62;
+  }
+  section table:not(.code-map) { break-inside: avoid; page-break-inside: avoid; }
+  thead { display: table-header-group; }
+  tr { break-inside: avoid; }
+  th, td { border: 1px solid #cbd5e1; padding: 5px 8px; vertical-align: middle; }
+  th { background: #e8eef7; color: #1e3a5f; font-weight: 700; text-align: center; }
+  td.num, th.num {
+    direction: ltr; unicode-bidi: isolate; text-align: center;
+    font-family: "DejaVu Sans", sans-serif; white-space: nowrap;
+  }
+  td.codecell { font-size: 8.6pt; }
+  table.code-map td.codecell {
+    direction: ltr; text-align: left; unicode-bidi: isolate;
+  }
+  td.codecell code { white-space: normal; overflow-wrap: normal; word-break: normal; }
+  table.code-map { table-layout: fixed; font-size: 8.6pt; }
+  table.code-map th:nth-child(1) { width: 28%; }
+  table.code-map th:nth-child(2) { width: 34%; }
+  table.code-map th:nth-child(3) { width: 38%; }
+  .keep { break-inside: avoid; page-break-inside: avoid; }
+  .kv {
+    display: grid; grid-template-columns: 26% 1fr; border: 1px solid #cbd5e1;
+    border-radius: 6px; overflow: hidden; margin: .8em 0; font-size: 9.9pt;
+  }
+  .kv > div { padding: 6px 10px; border-bottom: 1px solid #e2e8f0; }
+  .kv .k { background: #f1f5fb; font-weight: 700; color: #1e3a5f; }
+  .doc-footer {
+    margin-top: 28px; padding-top: 10px; border-top: 1px solid #dbe4ef;
+    color: #64748b; font-size: 9pt; text-align: center;
+  }
+  @media (max-width: 640px) {
+    .page { padding: 24px 18px; }
+    .toc ol { columns: 1; }
+    .eq-grid { grid-template-columns: 1fr; }
+    .kv { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<main class="page">
+
+<div class="print-hint">
+  برای تهیهٔ PDF: در مرورگر کلید <code>Ctrl+P</code> (یا <code>Cmd+P</code> در مک) را بزنید و گزینهٔ
+  «Save as PDF / ذخیره به‌عنوان PDF» را انتخاب کنید. اندازهٔ صفحه برای A4 تنظیم شده است.
+</div>
+
+<header class="title-block">
+  <div class="eyebrow">مستندات فنی • ریاضیات رباتیک</div>
+  <h1>سینماتیک مستقیم UR5</h1>
+  <div class="subtitle">ریاضیات، فرمول‌ها و محل پیاده‌سازی در کد</div>
+  <p class="lead">
+    این سند ریاضیات پیاده‌سازی‌شده در بستهٔ سینماتیک مستقیم (FK) ربات UR5، قراردادهای استفاده‌شده،
+    فرمول‌ها، مثال‌های عددی حل‌شده و محل دقیق هر فرمول در کد را توضیح می‌دهد.
+  </p>
+  <div class="meta">
+    نسخهٔ فارسی مستندات • نسخهٔ متنی: <code>FORWARD_KINEMATICS.md</code> •
+    نسخهٔ مناسب چاپ و PDF: همین فایل HTML • بستهٔ کد: <code>robotics/forward_kinematics/</code>
+  </div>
+</header>
+
+<nav class="toc" aria-label="فهرست مطالب">
+  <div class="toc-title">فهرست مطالب</div>
+  <ol>
+    <li><a href="#s1">۱. قراردادها و انواع داده</a></li>
+    <li><a href="#s2">۲. دستگاه‌های مختصات</a></li>
+    <li><a href="#s3">۳. اعتبارسنجی ورودی</a></li>
+    <li><a href="#s4">۴. تبدیل استاندارد دناویت–هارتنبرگ</a></li>
+    <li><a href="#s5">۵. تبدیل‌های ثابت پایه و ابزار</a></li>
+    <li><a href="#s6">۶. الگوریتم سینماتیک مستقیم</a></li>
+    <li><a href="#s7">۷. استخراج موقعیت و جهت‌گیری</a></li>
+    <li><a href="#s8">۸. ریاضیات مکمل کواترنیون</a></li>
+    <li><a href="#s9">۹. ژاکوبین هندسی</a></li>
+    <li><a href="#s10">۱۰. مثال‌های عددی حل‌شده</a></li>
+    <li><a href="#s11">۱۱. استفادهٔ شبیه‌ساز از FK</a></li>
+    <li><a href="#s12">۱۲. بررسی‌های انجام‌شده</a></li>
+    <li><a href="#s13">۱۳. نقشهٔ فرمول به کد</a></li>
+    <li><a href="#s14">۱۴. گراف فراخوانی</a></li>
+    <li><a href="#s15">۱۵. فرض‌ها و نقاط توسعه</a></li>
+  </ol>
+</nav>
+
+<p>
+  کد FK به یک پرسش پاسخ می‌دهد: «با داشتن شش زاویهٔ مفصل، چهارچوب <code>tool0</code> ربات UR5
+  در چهارچوب <code>base_link</code> ربات کجاست و جهت‌گیری آن چیست؟»
+  این محاسبه کاملاً هندسی است و شامل دینامیک، گرانش، بررسی برخورد یا محدودسازی محدودهٔ مفاصل نمی‌شود.
+</p>
+
+<section id="s1">
+<h2>۱. قراردادها و انواع داده</h2>
+
+<table>
+  <thead>
+    <tr><th>کمیت</th><th>قرارداد</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>بردار مفاصل</td>
+      <td><span class="formula-inline">q = (q₁, q₂, q₃, q₄, q₅, q₆)</span></td>
+    </tr>
+    <tr>
+      <td>ترتیب مفاصل</td>
+      <td>
+        <div class="ltr" style="text-align: left; line-height: 1.85;">
+          <code>shoulder_pan_joint</code>, <code>shoulder_lift_joint</code>,
+          <code>elbow_joint</code>, <code>wrist_1_joint</code>,
+          <code>wrist_2_joint</code>, <code>wrist_3_joint</code>
+        </div>
+      </td>
+    </tr>
+    <tr><td>یکای مفاصل</td><td>رادیان</td></tr>
+    <tr><td>یکای طول</td><td>متر</td></tr>
+    <tr>
+      <td>تبدیل همگن</td>
+      <td>
+        ماتریس ۴×۴ با قرارداد بردار ستونی:
+        <span class="formula-inline">p<sub>A</sub> = T<sub>A_B</sub> @ p<sub>B</sub></span>
+      </td>
+    </tr>
+    <tr>
+      <td>چهارچوب موقعیت</td>
+      <td>چهارچوب <code>base_link</code> در URDF (همان چهارچوبی که PyBullet گزارش می‌دهد)</td>
+    </tr>
+    <tr>
+      <td>جهت‌گیری</td>
+      <td>
+        کواترنیون واحد با ترتیب اسکالر-آخر
+        <span class="formula-inline">(q<sub>x</sub>, q<sub>y</sub>, q<sub>z</sub>, q<sub>w</sub>)</span>
+      </td>
+    </tr>
+    <tr><td>چهارچوب مجری نهایی</td><td>چهارچوب <code>tool0</code> در URDF</td></tr>
+  </tbody>
+</table>
+
+<p>نوع دادهٔ خروجی عمومی، کلاس <code>Pose</code> در <code>teleop_contract.py</code> است:</p>
+
+<pre><code>@dataclass
+class Pose:
+    position: tuple[float, float, float]              # (x, y, z) in metres
+    orientation: tuple[float, float, float, float]    # (qx, qy, qz, qw)</code></pre>
+
+<p>توابع اصلی از بستهٔ <code>robotics.forward_kinematics</code> صادر می‌شوند:</p>
+
+<pre><code>from robotics.forward_kinematics import (
+    forward_kinematics,            # -&gt; Pose
+    forward_kinematics_transform,  # -&gt; 4x4 T_base_tool
+    forward_kinematics_all,        # -&gt; list of seven 4x4 frames
+    geometric_jacobian,            # -&gt; 6x6 Jacobian
+)</code></pre>
+</section>
+
+<section id="s2">
+<h2>۲. دستگاه‌های مختصات</h2>
+
+<p>
+  فایل URDF ربات UR5 یک مفصل ثابت از <code>base_link</code> به <code>base_link_inertia</code> دارد
+  که یک دوران به اندازهٔ π حول محور Z است. زنجیرهٔ DH از <code>base_link_inertia</code> شروع می‌شود.
+  بنابراین زنجیرهٔ کامل FK به شکل زیر است:
+</p>
+
+<pre class="diagram"><code>base_link
+   │  fixed: Rz(π)  (UR5_BASE_TRANSFORM)
+   ▼
+DH base frame (base_link_inertia, same origin as base_link)
+   │  A1(q1)
+   ▼
+frame 1
+   │  A2(q2)
+   ▼
+frame 2
+   │  A3(q3)
+   ▼
+frame 3
+   │  A4(q4)
+   ▼
+frame 4
+   │  A5(q5)
+   ▼
+frame 5
+   │  A6(q6)
+   ▼
+DH frame 6
+   │  fixed tool transform (currently identity)
+   ▼
+tool0</code></pre>
+
+<p>
+  اگر <span class="formula-inline">B = UR5_BASE_TRANSFORM</span> و
+  <span class="formula-inline">A<sub>i</sub>(q<sub>i</sub>)</span> تبدیل استاندارد DH مفصل
+  <span class="formula-inline">i</span> باشد، زنجیرهٔ تبدیل‌ها چنین است:
+</p>
+
+<div class="eq">
+  <span class="eq-line">
+    <i>T</i><sub>base_tool</sub>(<i>q</i>) =
+    <i>B</i> · <i>A</i><sub>1</sub>(<i>q</i><sub>1</sub>) · <i>A</i><sub>2</sub>(<i>q</i><sub>2</sub>) ·
+    <i>A</i><sub>3</sub>(<i>q</i><sub>3</sub>) · <i>A</i><sub>4</sub>(<i>q</i><sub>4</sub>) ·
+    <i>A</i><sub>5</sub>(<i>q</i><sub>5</sub>) · <i>A</i><sub>6</sub>(<i>q</i><sub>6</sub>) ·
+    <i>T</i><sub>tool</sub>
+  </span>
+</div>
+
+<p>
+  ماتریس <code>UR5_TOOL_TRANSFORM</code> در حال حاضر ماتریس همانی ۴×۴ است؛ بنابراین انتهای زنجیرهٔ DH
+  از قبل همان <code>tool0</code> است. اگر بعداً یک آفست ابزار فیزیکی اضافه شود، جای آن در
+  <code>UR5_TOOL_TRANSFORM</code> خواهد بود و همین فرمول بدون تغییر معتبر می‌ماند.
+</p>
+
+<p>فهرست چهارچوب‌هایی که کد برمی‌گرداند عبارت است از:</p>
+
+<table>
+  <thead>
+    <tr><th>اندیس خروجی</th><th>معنا</th></tr>
+  </thead>
+  <tbody>
+    <tr><td class="num">frames[0]</td><td>چهارچوب <code>base_link</code> در URDF، برابر با ماتریس همانی</td></tr>
+    <tr><td class="num">frames[1]</td><td>پس از <span class="formula-inline">B</span> و مفصل ۱</td></tr>
+    <tr><td class="num">frames[2]</td><td>پس از <span class="formula-inline">B</span> و مفاصل ۱ تا ۲</td></tr>
+    <tr><td class="num">…</td><td>…</td></tr>
+    <tr><td class="num">frames[6]</td><td>پس از <span class="formula-inline">B</span> و مفاصل ۱ تا ۶، سپس تبدیل ابزار</td></tr>
+  </tbody>
+</table>
+
+<p>
+  بنابراین <code>frames[6]</code> همان <span class="formula-inline">T<sub>base_tool</sub></span> است.
+  این‌ها چهارچوب‌های <strong>DH</strong> هستند و لزوماً با چهارچوب لینک‌های مش بصری در URDF یکسان نیستند.
+  همین چهارچوب‌ها برای سینماتیک و ژاکوبین استفاده می‌شوند.
+</p>
+</section>
+
+<section id="s3">
+<h2>۳. اعتبارسنجی ورودی</h2>
+
+<p>
+  تابع <code>robotics/forward_kinematics/validation.py::validate_joint_angles</code> تنها بررسی
+  ورودی را در FK انجام می‌دهد:
+</p>
+
+<ol>
+  <li>ورودی را به آرایهٔ NumPy از نوع <code>float</code> تبدیل می‌کند.</li>
+  <li>دقیقاً شش مقدار می‌خواهد: شکل <code>(6,)</code>.</li>
+  <li>متناهی بودن همهٔ مقادیر را الزامی می‌کند؛ <code>NaN</code> و بی‌نهایت رد می‌شوند.</li>
+  <li>یک کپی از آرایه برمی‌گرداند.</li>
+</ol>
+
+<p>
+  این تابع زوایا را به محدودهٔ مجاز مفاصل در URDF <strong>محدود نمی‌کند</strong>؛ رعایت محدوده‌ها
+  بر عهدهٔ کنترل‌کننده و URDF است، نه توابع سینماتیک. FK برای هر بردار شش‌تایی با مقادیر متناهی
+  از نظر ریاضی تعریف شده است.
+</p>
+
+<pre><code>q = validate_joint_angles(joints)  # shape (6,), dtype float</code></pre>
+</section>
+
+<section id="s4">
+<h2>۴. تبدیل استاندارد دناویت–هارتنبرگ</h2>
+
+<p>
+  پارامترهای UR5 از <strong>قرارداد استاندارد (دیستال) DH</strong> استفاده می‌کنند. برای مفصل
+  <span class="formula-inline">i</span> با پارامترهای
+  <span class="formula-inline">(a<sub>i</sub>, α<sub>i</sub>, d<sub>i</sub>, θ<sub>i</sub>)</span>:
+</p>
+
+<div class="eq">
+  <span class="eq-line">
+    <i>A</i><sub>i</sub> = <i>R</i><sub>z</sub>(<i>θ</i><sub>i</sub>) ·
+    <i>T</i><sub>z</sub>(<i>d</i><sub>i</sub>) ·
+    <i>T</i><sub>x</sub>(<i>a</i><sub>i</sub>) ·
+    <i>R</i><sub>x</sub>(<i>α</i><sub>i</sub>)
+  </span>
+</div>
+
+<p>که در آن چهار تبدیل پایه به صورت زیر هستند:</p>
+
+<div class="eq">
+  <div class="eq-grid">
+    <div>
+      <span><i>R</i><sub>z</sub>(<i>θ</i>) =</span>
+      <span class="mat m4">
+        <span>cos θ</span><span>−sin θ</span><span>0</span><span>0</span>
+        <span>sin θ</span><span>cos θ</span><span>0</span><span>0</span>
+        <span>0</span><span>0</span><span>1</span><span>0</span>
+        <span>0</span><span>0</span><span>0</span><span>1</span>
+      </span>
+    </div>
+    <div>
+      <span><i>T</i><sub>z</sub>(<i>d</i>) =</span>
+      <span class="mat m4">
+        <span>1</span><span>0</span><span>0</span><span>0</span>
+        <span>0</span><span>1</span><span>0</span><span>0</span>
+        <span>0</span><span>0</span><span>1</span><span><i>d</i></span>
+        <span>0</span><span>0</span><span>0</span><span>1</span>
+      </span>
+    </div>
+    <div>
+      <span><i>T</i><sub>x</sub>(<i>a</i>) =</span>
+      <span class="mat m4">
+        <span>1</span><span>0</span><span>0</span><span><i>a</i></span>
+        <span>0</span><span>1</span><span>0</span><span>0</span>
+        <span>0</span><span>0</span><span>1</span><span>0</span>
+        <span>0</span><span>0</span><span>0</span><span>1</span>
+      </span>
+    </div>
+    <div>
+      <span><i>R</i><sub>x</sub>(<i>α</i>) =</span>
+      <span class="mat m4">
+        <span>1</span><span>0</span><span>0</span><span>0</span>
+        <span>0</span><span>cos α</span><span>−sin α</span><span>0</span>
+        <span>0</span><span>sin α</span><span>cos α</span><span>0</span>
+        <span>0</span><span>0</span><span>0</span><span>1</span>
+      </span>
+    </div>
+  </div>
+</div>
+
+<p>
+  با ضرب این چهار تبدیل در هم، ماتریس صریح زیر به دست می‌آید که در
+  <code>robotics/forward_kinematics/dh.py::dh_transform</code> پیاده‌سازی شده است:
+</p>
+
+<div class="eq">
+  <span class="eq-line">
+    <i>A</i><sub>i</sub> =
+    <span class="mat m4">
+      <span><i>c</i><sub>θ</sub></span><span>−<i>s</i><sub>θ</sub> <i>c</i><sub>α</sub></span><span><i>s</i><sub>θ</sub> <i>s</i><sub>α</sub></span><span><i>a</i> <i>c</i><sub>θ</sub></span>
+      <span><i>s</i><sub>θ</sub></span><span><i>c</i><sub>θ</sub> <i>c</i><sub>α</sub></span><span>−<i>c</i><sub>θ</sub> <i>s</i><sub>α</sub></span><span><i>a</i> <i>s</i><sub>θ</sub></span>
+      <span>0</span><span><i>s</i><sub>α</sub></span><span><i>c</i><sub>α</sub></span><span><i>d</i></span>
+      <span>0</span><span>0</span><span>0</span><span>1</span>
+    </span>
+  </span>
+</div>
+
+<p>
+  که در آن <span class="formula-inline">c<sub>θ</sub> = cos θ</span>،
+  <span class="formula-inline">s<sub>θ</sub> = sin θ</span>،
+  <span class="formula-inline">c<sub>α</sub> = cos α</span> و
+  <span class="formula-inline">s<sub>α</sub> = sin α</span> هستند.
+</p>
+
+<h3>جزئیات پیاده‌سازی</h3>
+<ul>
+  <li><code>dh_transform(a, alpha, d, theta)</code> متناهی بودن هر چهار ورودی را بررسی می‌کند.</li>
+  <li>
+    <code>joint_transform(joint_index, theta)</code> سطر <code>joint_index</code> را از
+    <code>UR5_DH_PARAMETERS</code> می‌خواند، بررسی می‌کند که اندیس در بازهٔ <code>0..5</code> باشد
+    و سپس <code>dh_transform</code> را صدا می‌زند.
+  </li>
+  <li><code>standard_dh_transform</code> یک نام مستعار صریح برای <code>dh_transform</code> است.</li>
+</ul>
+
+<h3>جدول پارامترهای DH ربات UR5</h3>
+
+<p>
+  این مقادیر یک‌بار در <code>config/robot_config.py::UR5_DH_PARAMETERS</code> تعریف شده‌اند و در
+  <code>robotics/forward_kinematics/parameters.py</code> بازصادر می‌شوند:
+</p>
+
+<table>
+  <thead>
+    <tr>
+      <th class="num">i</th>
+      <th>مفصل</th>
+      <th class="num">a<sub>i</sub> (m)</th>
+      <th class="num">α<sub>i</sub> (rad)</th>
+      <th class="num">d<sub>i</sub> (m)</th>
+      <th class="num">θ<sub>i</sub></th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td class="num">1</td><td><code>shoulder_pan_joint</code></td><td class="num">0.0</td><td class="num">π/2</td><td class="num">0.089159</td><td class="num">q₁</td></tr>
+    <tr><td class="num">2</td><td><code>shoulder_lift_joint</code></td><td class="num">−0.425</td><td class="num">0.0</td><td class="num">0.0</td><td class="num">q₂</td></tr>
+    <tr><td class="num">3</td><td><code>elbow_joint</code></td><td class="num">−0.39225</td><td class="num">0.0</td><td class="num">0.0</td><td class="num">q₃</td></tr>
+    <tr><td class="num">4</td><td><code>wrist_1_joint</code></td><td class="num">0.0</td><td class="num">π/2</td><td class="num">0.10915</td><td class="num">q₄</td></tr>
+    <tr><td class="num">5</td><td><code>wrist_2_joint</code></td><td class="num">0.0</td><td class="num">−π/2</td><td class="num">0.09465</td><td class="num">q₅</td></tr>
+    <tr><td class="num">6</td><td><code>wrist_3_joint</code></td><td class="num">0.0</td><td class="num">0.0</td><td class="num">0.0823</td><td class="num">q₆</td></tr>
+  </tbody>
+</table>
+
+<p>
+  در کد هر سطر به‌صورت <code>[a, alpha, d]</code> ذخیره می‌شود و زاویه هنگام ارزیابی به آن داده می‌شود.
+</p>
+</section>
+
+<section id="s5">
+<h2>۵. تبدیل‌های ثابت پایه و ابزار</h2>
+
+<h3>تبدیل پایه</h3>
+
+<p>مقدار <code>UR5_BASE_TRANSFORM</code> در <code>config/robot_config.py</code> برابر است با:</p>
+
+<div class="eq">
+  <span class="eq-line">
+    <i>B</i> = <i>R</i><sub>z</sub>(π) =
+    <span class="mat m4">
+      <span>−1</span><span>0</span><span>0</span><span>0</span>
+      <span>0</span><span>−1</span><span>0</span><span>0</span>
+      <span>0</span><span>0</span><span>1</span><span>0</span>
+      <span>0</span><span>0</span><span>0</span><span>1</span>
+    </span>
+  </span>
+</div>
+
+<p>
+  این تبدیل، چهارچوب پایهٔ DH را نسبت به چهارچوب <code>base_link</code> در URDF دوران می‌دهد.
+  جابه‌جایی انتقالی ندارد؛ بنابراین مبدأهای <code>base_link</code> و چهارچوب پایهٔ DH بر هم منطبق‌اند
+  و محورهای Z آن‌ها نیز یکی است، در حالی که محورهای X و Y برعکس شده‌اند. به همین دلیل ژاکوبین
+  می‌تواند از محور Z چهارچوب <code>frames[0]</code> (یعنی <code>base_link</code>) به‌عنوان محور
+  مفصل اول استفاده کند.
+</p>
+
+<div class="keep">
+<h3>تبدیل ابزار</h3>
+
+<p>مقدار <code>UR5_TOOL_TRANSFORM</code> در <code>config/robot_config.py</code> در حال حاضر چنین است:</p>
+
+<div class="eq">
+  <span class="eq-line"><i>T</i><sub>tool</sub> = <i>I</i><sub>4</sub></span>
+</div>
+
+<p>
+  زنجیرهٔ DH منتشرشدهٔ UR5 از قبل به همان جهت‌گیری و مبدأ مورد استفادهٔ <code>tool0</code> ختم می‌شود؛
+  بنابراین به آفست اضافه نیازی نیست.
+</p>
+</div>
+</section>
+
+<section id="s6">
+<div class="keep">
+<h2>۶. الگوریتم سینماتیک مستقیم</h2>
+
+<p>پیاده‌سازی در <code>robotics/forward_kinematics/chain.py</code> به این صورت است:</p>
+
+<pre><code>q = validate_joint_angles(joint_angles)
+
+transform = np.eye(4)              # base_link
+frames = [transform.copy()]        # frames[0] = base_link
+
+transform = transform @ UR5_BASE_TRANSFORM
+
+for index in range(6):
+    transform = transform @ joint_transform(index, q[index])
+    frames.append(transform.copy())
+
+frames[-1] = frames[-1] @ UR5_TOOL_TRANSFORM</code></pre>
+</div>
+
+<div class="keep">
+<p>به‌طور معادل:</p>
+
+<div class="eq">
+  <span class="eq-line"><i>F</i><sub>0</sub> = <i>I</i><sub>4</sub></span>
+  <span class="eq-line">
+    <i>F</i><sub>i</sub> = <i>B</i> · <i>A</i><sub>1</sub>(<i>q</i><sub>1</sub>) ⋯
+    <i>A</i><sub>i</sub>(<i>q</i><sub>i</sub>) &nbsp;&nbsp; برای
+    <i>i</i> = 1, …, 6
+  </span>
+  <span class="eq-line"><i>T</i><sub>base_tool</sub> = <i>F</i><sub>6</sub> · <i>T</i><sub>tool</sub></span>
+</div>
+</div>
+
+<p>
+  نکتهٔ مهم این است که <code>frames[0]</code> <strong>پیش از</strong> اعمال <code>B</code> ذخیره
+  می‌شود و این کار عمدی است: این چهارچوب نمایندهٔ <code>base_link</code> است، یعنی همان چهارچوبی که
+  PyBullet وضعیت ابزار را در آن گزارش می‌دهد. از آن‌جا که <code>B</code> یک دوران خالص حول Z است،
+  استفاده از مبدأ و محور Z چهارچوب <code>frames[0]</code> برای مفصل اول با استفاده از مبدأ و محور Z
+  چهارچوب پایهٔ DH معادل است.
+</p>
+
+<h3>توابع عمومی</h3>
+
+<table>
+  <thead>
+    <tr><th>تابع</th><th>فایل</th><th>خروجی</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>forward_kinematics_all(q)</code></td><td><code>chain.py</code></td><td>فهرست هفت چهارچوب ۴×۴</td></tr>
+    <tr><td><code>forward_kinematics_frames(q)</code></td><td><code>chain.py</code></td><td>نام مستعار <code>forward_kinematics_all</code></td></tr>
+    <tr><td><code>forward_kinematics_transform(q)</code></td><td><code>chain.py</code></td><td>ماتریس نهایی <span class="formula-inline">T<sub>base_tool</sub></span> به شکل ۴×۴</td></tr>
+    <tr><td><code>forward_kinematics_matrix(q)</code></td><td><code>chain.py</code></td><td>نام مستعار <code>forward_kinematics_transform</code></td></tr>
+    <tr><td><code>forward_kinematics(q)</code></td><td><code>chain.py</code></td><td>شیء <code>Pose</code> (موقعیت + کواترنیون xyzw)</td></tr>
+    <tr><td><code>get_end_effector_pose(q)</code></td><td><code>chain.py</code></td><td><code>(position, 3x3 rotation)</code></td></tr>
+  </tbody>
+</table>
+</section>
+
+<section id="s7">
+<h2>۷. استخراج موقعیت و جهت‌گیری</h2>
+
+<p>برای تبدیل نهایی</p>
+
+<div class="eq">
+  <span class="eq-line">
+    <i>T</i> =
+    <span class="mat" style="grid-template-columns: auto auto;">
+      <span><i>R</i></span><span><i>p</i></span>
+      <span>0</span><span>1</span>
+    </span>
+  </span>
+</div>
+
+<p>موقعیت به‌سادگی برابر است با:</p>
+
+<div class="eq">
+  <span class="eq-line"><i>p</i> = <i>T</i><sub>0:3,3</sub></span>
+</div>
+
+<p>
+  و جهت‌گیری همان ماتریس دوران <span class="formula-inline">R = T[:3,:3]</span> است که به یک
+  کواترنیون واحد تبدیل می‌شود.
+</p>
+
+<h3>تبدیل ماتریس دوران به کواترنیون <span class="formula-inline">(q<sub>x</sub>, q<sub>y</sub>, q<sub>z</sub>, q<sub>w</sub>)</span></h3>
+
+<p>
+  این تبدیل در <code>robotics/forward_kinematics/rotations.py::rotation_matrix_to_quaternion</code>
+  (و به‌طور معادل در <code>robotics/quaternion.py::from_rotation_matrix</code>) قرار دارد. با تعریف
+  <span class="formula-inline">tr = R<sub>00</sub> + R<sub>11</sub> + R<sub>22</sub></span>،
+  کد از چهار شاخهٔ پایدار عددی استفاده می‌کند و بزرگ‌ترین مؤلفه را انتخاب می‌نماید تا از تقسیم بر
+  مقدار نزدیک به صفر جلوگیری شود:
+</p>
+
+<h3>شاخهٔ ۱ — <span class="formula-inline">tr &gt; 0</span></h3>
+<div class="eq">
+  <span class="eq-line">
+    <i>s</i> = 2√(<i>tr</i> + 1)
+  </span>
+  <span class="eq-line">
+    <i>w</i> = <i>s</i>/4, &nbsp;
+    <i>x</i> = (<i>R</i><sub>21</sub> − <i>R</i><sub>12</sub>)/<i>s</i>, &nbsp;
+    <i>y</i> = (<i>R</i><sub>02</sub> − <i>R</i><sub>20</sub>)/<i>s</i>, &nbsp;
+    <i>z</i> = (<i>R</i><sub>10</sub> − <i>R</i><sub>01</sub>)/<i>s</i>
+  </span>
+</div>
+
+<h3>شاخهٔ ۲ — <span class="formula-inline">R<sub>00</sub> &gt; R<sub>11</sub></span> و <span class="formula-inline">R<sub>00</sub> &gt; R<sub>22</sub></span></h3>
+<div class="eq">
+  <span class="eq-line">
+    <i>s</i> = 2√(max(0, 1 + <i>R</i><sub>00</sub> − <i>R</i><sub>11</sub> − <i>R</i><sub>22</sub>))
+  </span>
+  <span class="eq-line">
+    <i>x</i> = <i>s</i>/4, &nbsp;
+    <i>w</i> = (<i>R</i><sub>21</sub> − <i>R</i><sub>12</sub>)/<i>s</i>, &nbsp;
+    <i>y</i> = (<i>R</i><sub>01</sub> + <i>R</i><sub>10</sub>)/<i>s</i>, &nbsp;
+    <i>z</i> = (<i>R</i><sub>02</sub> + <i>R</i><sub>20</sub>)/<i>s</i>
+  </span>
+</div>
+
+<h3>شاخهٔ ۳ — <span class="formula-inline">R<sub>11</sub> &gt; R<sub>22</sub></span></h3>
+<div class="eq">
+  <span class="eq-line">
+    <i>s</i> = 2√(max(0, 1 + <i>R</i><sub>11</sub> − <i>R</i><sub>00</sub> − <i>R</i><sub>22</sub>))
+  </span>
+  <span class="eq-line">
+    <i>y</i> = <i>s</i>/4, &nbsp;
+    <i>w</i> = (<i>R</i><sub>02</sub> − <i>R</i><sub>20</sub>)/<i>s</i>, &nbsp;
+    <i>x</i> = (<i>R</i><sub>01</sub> + <i>R</i><sub>10</sub>)/<i>s</i>, &nbsp;
+    <i>z</i> = (<i>R</i><sub>12</sub> + <i>R</i><sub>21</sub>)/<i>s</i>
+  </span>
+</div>
+
+<h3>شاخهٔ ۴ — در غیر این صورت</h3>
+<div class="eq">
+  <span class="eq-line">
+    <i>s</i> = 2√(max(0, 1 + <i>R</i><sub>22</sub> − <i>R</i><sub>00</sub> − <i>R</i><sub>11</sub>))
+  </span>
+  <span class="eq-line">
+    <i>z</i> = <i>s</i>/4, &nbsp;
+    <i>w</i> = (<i>R</i><sub>10</sub> − <i>R</i><sub>01</sub>)/<i>s</i>, &nbsp;
+    <i>x</i> = (<i>R</i><sub>02</sub> + <i>R</i><sub>20</sub>)/<i>s</i>, &nbsp;
+    <i>y</i> = (<i>R</i><sub>12</sub> + <i>R</i><sub>21</sub>)/<i>s</i>
+  </span>
+</div>
+
+<p>
+  در پایان کد <span class="formula-inline">q = (x, y, z, w)</span> را می‌سازد و نرمال‌سازی می‌کند:
+  <span class="formula-inline">q ← q / ‖q‖</span>.
+  کواترنیون <span class="formula-inline">q</span> و <span class="formula-inline">−q</span> یک دوران
+  واحد را نمایش می‌دهند. انتخاب شاخه باعث می‌شود بزرگ‌ترین مؤلفه مثبت باشد تا نتیجه قطعی و تکرارپذیر
+  شود؛ سپس نرمال‌سازی تضمین می‌کند که <span class="formula-inline">‖q‖ = 1</span> باشد.
+</p>
+
+<p>
+  پیاده‌سازی بررسی می‌کند که <span class="formula-inline">R</span> یک ماتریس ۳×۳ متناهی و متعامد
+  یکه باشد: <span class="formula-inline">R<sup>T</sup> R ≈ I</span>.
+</p>
+
+<h3>تبدیل کواترنیون به ماتریس دوران</h3>
+
+<p>تبدیل معکوس که هنگام ساخت تبدیل از یک <code>Pose</code> استفاده می‌شود، به‌صورت زیر است:</p>
+
+<div class="eq">
+  <span class="eq-line">
+    <i>R</i>(<i>q</i>) =
+    <span class="mat m3">
+      <span>1−2(<i>y</i><sup>2</sup>+<i>z</i><sup>2</sup>)</span><span>2(<i>xy</i>−<i>zw</i>)</span><span>2(<i>xz</i>+<i>yw</i>)</span>
+      <span>2(<i>xy</i>+<i>zw</i>)</span><span>1−2(<i>x</i><sup>2</sup>+<i>z</i><sup>2</sup>)</span><span>2(<i>yz</i>−<i>xw</i>)</span>
+      <span>2(<i>xz</i>−<i>yw</i>)</span><span>2(<i>yz</i>+<i>xw</i>)</span><span>1−2(<i>x</i><sup>2</sup>+<i>y</i><sup>2</sup>)</span>
+    </span>
+  </span>
+</div>
+
+<p>
+  برای کواترنیون نرمال‌شدهٔ <span class="formula-inline">(x, y, z, w)</span>. این رابطه در
+  <code>robotics/forward_kinematics/rotations.py::quaternion_to_rotation_matrix</code> و
+  <code>robotics/quaternion.py::to_rotation_matrix</code> پیاده‌سازی شده است.
+</p>
+
+<p>
+  تابع <code>pose_from_transform</code> همچنین بررسی می‌کند که سطر آخر ماتریس برابر
+  <span class="formula-inline">[0, 0, 0, 1]</span> باشد.
+</p>
+</section>
+
+<section id="s8">
+<h2>۸. ریاضیات مکمل کواترنیون که شبیه‌ساز استفاده می‌کند</h2>
+
+<p>
+  خود نتیجهٔ FK فقط به تبدیل ماتریس دوران به کواترنیون نیاز دارد. شبیه‌ساز علاوه بر آن از
+  <code>robotics/quaternion.py</code> برای رسم و مقایسهٔ جهت‌گیری مجری نهایی استفاده می‌کند.
+</p>
+
+<h3>ضرب همیلتون</h3>
+
+<p>
+  برای <span class="formula-inline">q<sub>1</sub> = (x<sub>1</sub>, y<sub>1</sub>, z<sub>1</sub>, w<sub>1</sub>)</span>
+  و <span class="formula-inline">q<sub>2</sub> = (x<sub>2</sub>, y<sub>2</sub>, z<sub>2</sub>, w<sub>2</sub>)</span>:
+</p>
+
+<div class="eq">
+  <span class="eq-line"><i>x</i> = <i>w</i><sub>1</sub><i>x</i><sub>2</sub> + <i>x</i><sub>1</sub><i>w</i><sub>2</sub> + <i>y</i><sub>1</sub><i>z</i><sub>2</sub> − <i>z</i><sub>1</sub><i>y</i><sub>2</sub></span>
+  <span class="eq-line"><i>y</i> = <i>w</i><sub>1</sub><i>y</i><sub>2</sub> − <i>x</i><sub>1</sub><i>z</i><sub>2</sub> + <i>y</i><sub>1</sub><i>w</i><sub>2</sub> + <i>z</i><sub>1</sub><i>x</i><sub>2</sub></span>
+  <span class="eq-line"><i>z</i> = <i>w</i><sub>1</sub><i>z</i><sub>2</sub> + <i>x</i><sub>1</sub><i>y</i><sub>2</sub> − <i>y</i><sub>1</sub><i>x</i><sub>2</sub> + <i>z</i><sub>1</sub><i>w</i><sub>2</sub></span>
+  <span class="eq-line"><i>w</i> = <i>w</i><sub>1</sub><i>w</i><sub>2</sub> − <i>x</i><sub>1</sub><i>x</i><sub>2</sub> − <i>y</i><sub>1</sub><i>y</i><sub>2</sub> − <i>z</i><sub>1</sub><i>z</i><sub>2</sub></span>
+</div>
+
+<h3>خطای جهت‌گیری</h3>
+
+<p>شبیه‌ساز کواترنیون FK را با کواترنیون PyBullet به این صورت مقایسه می‌کند:</p>
+
+<div class="eq">
+  <span class="eq-line"><i>q</i><sub>rel</sub> = conj(<i>q</i><sub>FK</sub>) ⊗ <i>q</i><sub>PyBullet</sub></span>
+  <span class="eq-line">
+    <i>θ</i> = 2 · atan2( ‖vec(<i>q</i><sub>rel</sub>)‖ , |<i>w</i><sub>rel</sub>| )
+  </span>
+</div>
+
+<p>
+  این رابطه زاویهٔ ژئودزیک را در بازهٔ <span class="formula-inline">[0, π]</span> برمی‌گرداند.
+  قدر مطلق <span class="formula-inline">w<sub>rel</sub></span> این واقعیت را در نظر می‌گیرد که
+  <span class="formula-inline">q</span> و <span class="formula-inline">−q</span> یک جهت‌گیری یکسان
+  را نمایش می‌دهند. این تابع در <code>robotics/quaternion.py::rotation_distance</code> پیاده‌سازی
+  شده است.
+</p>
+
+<h3>دوران یک بردار</h3>
+
+<p>
+  برای رسم محورهای X/Y/Z ابزار، شبیه‌ساز بردارهای پایه را با کواترنیون FK دوران می‌دهد. برای
+  کواترنیون واحد <span class="formula-inline">q = (q<sub>v</sub>, w)</span>:
+</p>
+
+<div class="eq">
+  <span class="eq-line">
+    <i>v</i>′ = <i>v</i> + 2 <i>q</i><sub>v</sub> × (<i>q</i><sub>v</sub> × <i>v</i> + <i>w</i> <i>v</i>)
+  </span>
+</div>
+
+<p>این رابطه در <code>robotics/quaternion.py::rotate_vector</code> قرار دارد.</p>
+</section>
+
+<section id="s9">
+<h2>۹. ژاکوبین هندسی</h2>
+
+<p>
+  ژاکوبین هندسی ۶×۶ سرعت‌های مفاصل را به سرعت خطی و زاویه‌ای مبدأ <code>tool0</code> در چهارچوب
+  <code>base_link</code> نگاشت می‌کند:
+</p>
+
+<div class="eq">
+  <span class="eq-line">
+    <i>V</i> = [ <i>v</i><sub>tool</sub> ; <i>ω</i><sub>tool</sub> ] = <i>J</i>(<i>q</i>) · <i>q̇</i>
+  </span>
+</div>
+
+<p>
+  سه سطر اول <span class="formula-inline">J</span> سرعت خطی و سه سطر آخر سرعت زاویه‌ای هستند.
+  این تابع در <code>robotics/forward_kinematics/jacobian.py::geometric_jacobian</code> پیاده‌سازی
+  شده است.
+</p>
+
+<p>
+  با استفاده از <code>frames = forward_kinematics_all(q)</code>، برای اندیس مفصل
+  <span class="formula-inline">j = 0..5</span>:
+</p>
+
+<div class="eq">
+  <span class="eq-line"><i>z</i><sub>j</sub> = <i>R</i><sub>j</sub> · <i>ê</i><sub>z</sub></span>
+  <span class="eq-line"><i>o</i><sub>j</sub> = <i>p</i><sub>j</sub></span>
+  <span class="eq-line"><i>J</i><sub>v,j</sub> = <i>z</i><sub>j</sub> × (<i>o</i><sub>tool</sub> − <i>o</i><sub>j</sub>)</span>
+  <span class="eq-line"><i>J</i><sub>ω,j</sub> = <i>z</i><sub>j</sub></span>
+</div>
+
+<p>
+  در این‌جا <code>frames[j]</code> چهارچوب <strong>پیش از</strong> مفصل
+  <span class="formula-inline">j+1</span> است، زیرا هر مفصل در قرارداد استاندارد DH حول محور Z
+  چهارچوب قبلی دوران می‌کند. مقدار <span class="formula-inline">o<sub>tool</sub></span> برابر
+  <code>frames[6][:3,3]</code> یعنی موقعیت نهایی ابزار است.
+</p>
+
+<p>در کد:</p>
+
+<pre><code>frames = forward_kinematics_all(q)
+tool_position = frames[-1][:3, 3]
+J = np.zeros((6, 6))
+
+for index in range(6):
+    z_axis = frames[index][:3, 2]
+    joint_position = frames[index][:3, 3]
+
+    J[:3, index] = np.cross(z_axis, tool_position - joint_position)
+    J[3:, index] = z_axis</code></pre>
+
+<p>
+  برای مفصل اول، <code>frames[0]</code> همان <code>base_link</code> است؛ محور Z آن با محور Z
+  چهارچوب پایهٔ DH یکسان است، چون <code>UR5_BASE_TRANSFORM</code> یک دوران حول Z است.
+</p>
+
+<p>
+  این ژاکوبین در مراحل بعدی برای سینماتیک معکوس استفاده خواهد شد. خود FK از ژاکوبین استفاده نمی‌کند.
+</p>
+</section>
+
+<section id="s10">
+<h2>۱۰. مثال‌های عددی حل‌شده</h2>
+
+<p>همهٔ مقادیر زیر با همین پیاده‌سازی محاسبه شده‌اند.</p>
+
+<h3>پیکربندی خانگی (Home)</h3>
+
+<pre><code>q_home = (0, -π/2, 0, -π/2, 0, 0)
+       ≈ (0.0, -1.570796, 0.0, -1.570796, 0.0, 0.0) rad</code></pre>
+
+<p>مبدأ چهارچوب‌ها در <code>base_link</code>:</p>
+
+<table>
+  <thead>
+    <tr><th>چهارچوب</th><th class="num">x (m)</th><th class="num">y (m)</th><th class="num">z (m)</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>frames[0]</code> (<code>base_link</code>)</td><td class="num">0.000000</td><td class="num">0.000000</td><td class="num">0.000000</td></tr>
+    <tr><td><code>frames[1]</code></td><td class="num">0.000000</td><td class="num">0.000000</td><td class="num">0.089159</td></tr>
+    <tr><td><code>frames[2]</code></td><td class="num">0.000000</td><td class="num">0.000000</td><td class="num">0.514159</td></tr>
+    <tr><td><code>frames[3]</code></td><td class="num">0.000000</td><td class="num">0.000000</td><td class="num">0.906409</td></tr>
+    <tr><td><code>frames[4]</code></td><td class="num">0.000000</td><td class="num">0.109150</td><td class="num">0.906409</td></tr>
+    <tr><td><code>frames[5]</code></td><td class="num">0.000000</td><td class="num">0.109150</td><td class="num">1.001059</td></tr>
+    <tr><td><code>frames[6]</code> (<code>tool0</code>)</td><td class="num">0.000000</td><td class="num">0.191450</td><td class="num">1.001059</td></tr>
+  </tbody>
+</table>
+
+<p>تبدیل نهایی:</p>
+
+<div class="eq">
+  <span class="eq-line">
+    <i>T</i><sub>base_tool</sub> =
+    <span class="mat m4">
+      <span>1</span><span>0</span><span>0</span><span>0</span>
+      <span>0</span><span>0</span><span>1</span><span>0.191450</span>
+      <span>0</span><span>−1</span><span>0</span><span>1.001059</span>
+      <span>0</span><span>0</span><span>0</span><span>1</span>
+    </span>
+  </span>
+</div>
+
+<p>وضعیت نهایی:</p>
+
+<pre><code>position    = (0.000000, 0.191450, 1.001059) m
+orientation = (-0.707107, 0.000000, 0.000000, 0.707107)   # xyzw</code></pre>
+
+<p>این جهت‌گیری یک دوران ۹۰ درجه در جهت منفی حول محور X است.</p>
+
+<div class="note">
+  در این پیکربندی خانگی، ژاکوبین رتبهٔ ۳ دارد (بازوی ربات به‌صورت عمودی کشیده است و محورهای مچ
+  هم‌راستا می‌شوند)؛ بنابراین این پیکربندی برای ژاکوبین ۶ درجهٔ آزادی تکین است. این ویژگی مربوط به
+  خود پیکربندی است، نه خطای FK. کنترل‌کننده در فضای مفاصل همچنان ربات را به‌طور عادی حرکت می‌دهد؛
+  کد سینماتیک معکوس باید این تکینگی را جداگانه مدیریت کند.
+</div>
+
+<h3>مثال غیرتکین</h3>
+
+<pre><code>q = (0.4, -1.1, 0.7, -1.3, 0.9, 0.2) rad</code></pre>
+
+<div class="eq">
+  <span class="eq-line">
+    <i>T</i><sub>base_tool</sub> =
+    <span class="mat m4">
+      <span>−0.408124</span><span>−0.849230</span><span>−0.335027</span><span>0.526701</span>
+      <span>0.660957</span><span>−0.528009</span><span>0.533238</span><span>0.396733</span>
+      <span>−0.629739</span><span>−0.003811</span><span>0.776798</span><span>0.696797</span>
+      <span>0</span><span>0</span><span>0</span><span>1</span>
+    </span>
+  </span>
+</div>
+
+<pre><code>position    = (0.526701, 0.396733, 0.696797) m
+orientation = (-0.292868, 0.160715, 0.823549, 0.458439)  # xyzw</code></pre>
+
+<p>
+  در این پیکربندی، <code>geometric_jacobian(q)</code> رتبهٔ ۶ دارد و
+  <span class="formula-inline">det(J) ≈ −0.054507</span> است؛ پس غیرتکین است.
+</p>
+</section>
+
+<section id="s11">
+<h2>۱۱. نحوهٔ استفادهٔ شبیه‌ساز از FK</h2>
+
+<p>
+  در هر تیک رابط گرافیکی، تابع <code>simulation/simulator.py::_feedback_text</code> این مراحل را
+  انجام می‌دهد:
+</p>
+
+<ol>
+  <li><code>joints = model.get_joint_positions()</code> — شش زاویه به ترتیب UR5 و بر حسب رادیان.</li>
+  <li><code>fk_pose = forward_kinematics(joints)</code> — سینماتیک مستقیم تحلیلی.</li>
+  <li>
+    <code>sim_pose = model.get_tool_pose()</code> — وضعیت <code>tool0</code> از دید PyBullet که با
+    <code>getLinkState(..., computeForwardKinematics=True)</code> به دست می‌آید.
+  </li>
+  <li>محاسبه و نمایش خطاها:</li>
+</ol>
+
+<div class="eq">
+  <span class="eq-line">
+    <i>e</i><sub>pos</sub> = ‖ <i>p</i><sub>FK</sub> − <i>p</i><sub>PyBullet</sub> ‖<sub>2</sub>
+    × 1000 &nbsp; mm
+  </span>
+  <span class="eq-line">
+    <i>e</i><sub>ori</sub> = degrees(
+    2 · atan2( ‖vec(<i>q</i><sub>rel</sub>)‖ , |<i>w</i><sub>rel</sub>| )
+    )
+  </span>
+</div>
+
+<p>
+  که در آن <span class="formula-inline">q<sub>rel</sub> = conj(q<sub>FK</sub>) * q<sub>PyBullet</sub></span>.
+  نوار کناری موقعیت FK، کواترنیون FK و این دو خطا را نمایش می‌دهد. محورهای ابزار که در نمای ربات
+  رسم می‌شوند از همان کواترنیون FK و از طریق <code>robotics.quaternion.rotate_vector</code>
+  استفاده می‌کنند.
+</p>
+
+<p>
+  تابع <code>simulation/robot_model.py::get_tool_pose</code> موقعیت و جهت‌گیری را در همان چهارچوب
+  <code>base_link</code> و با همان ترتیب <code>(qx, qy, qz, qw)</code> برمی‌گرداند؛ بنابراین مقایسه
+  مستقیم است.
+</p>
+
+<div class="note">
+  <strong>نکتهٔ اندیس مفاصل در PyBullet:</strong>
+  اندیس‌های مفاصل PyBullet لزوماً با شمارهٔ شش مفصل UR5 یکسان نیستند. در این URDF، اندیس ۰ مفصل ثابت
+  <code>base_link-base_link_inertia</code> است و شش مفصل متحرک اندیس‌های ۱ تا ۶ دارند. کلاس
+  <code>RobotModel</code> اندیس‌ها را بر اساس نام مفصل پیدا می‌کند و <code>joint_indices</code> را
+  به ترتیب UR5 ارائه می‌دهد. به‌جای فرض اینکه
+  <code>resetJointState(robot_id, 0..5)</code> متناظر با شش مفصل UR5 است، از
+  <code>model.set_joint_positions(...)</code> و <code>model.get_joint_positions()</code> استفاده کنید.
+</div>
+</section>
+
+<section id="s12">
+<h2>۱۲. بررسی‌های انجام‌شده</h2>
+
+<p>بستهٔ FK در برابر وضعیت لینک <code>tool0</code> در PyBullet بررسی شده است:</p>
+
+<ul>
+  <li>
+    در پیکربندی خانگی: خطای موقعیت <span class="formula-inline">0.000 mm</span> و خطای جهت‌گیری
+    <span class="formula-inline">0.00°</span>.
+  </li>
+  <li>
+    در یک پیکربندی غیرخانگی مانند
+    <span class="formula-inline">(0.4, −1.1, 0.7, −1.3, 0.9, 0.2)</span>:
+    خطای موقعیت <span class="formula-inline">0.000 mm</span> و خطای جهت‌گیری
+    <span class="formula-inline">0.00°</span> (زمانی که همان وضعیت مفاصل از شبیه‌ساز خوانده شود).
+  </li>
+  <li>
+    ماتریس‌های دوران متعامد یکه هستند:
+    <span class="formula-inline">max(|R<sup>T</sup> R − I|) ≈ 3×10<sup>−49</sup></span>
+    در حالت خانگی و <span class="formula-inline">≈ 2×10<sup>−16</sup></span> در وضعیت مثال
+    (در حد دقت ممیز شناور).
+  </li>
+  <li>کواترنیون‌های FK طول واحد دارند: <span class="formula-inline">‖q‖ = 1.0</span>.</li>
+  <li>
+    ژاکوبین ۶×۶ رتبهٔ مورد انتظار را دارد: رتبهٔ ۳ در وضعیت خانگی تکین و رتبهٔ ۶ در وضعیت مثال
+    غیرتکین.
+  </li>
+</ul>
+
+<p>
+  اختلاف‌های کوچکی که ممکن است هنگام مقایسه برای زوایای درخواستی دلخواه دیده شود، به حرکت جزئی
+  مفاصل توسط موتورهای کنترل‌شده با موقعیت PyBullet پیش از خواندن وضعیت مربوط است؛ FK برای
+  زاویه‌هایی که واقعاً از شبیه‌ساز خوانده می‌شوند دقیق است.
+</p>
+</section>
+
+<section id="s13">
+<h2>۱۳. نقشهٔ فرمول به کد</h2>
+
+<table class="code-map">
+  <thead>
+    <tr><th>مرحلهٔ ریاضی</th><th>فایل</th><th>تابع / ثابت</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>نام‌های مفاصل UR5، جدول DH، تبدیل‌های پایه و ابزار، محدوده‌ها، پیکربندی خانگی</td>
+      <td class="codecell"><code>config/robot_config.py</code></td>
+      <td class="codecell"><code>UR5_JOINT_NAMES</code>, <code>UR5_DH_PARAMETERS</code>, <code>UR5_BASE_TRANSFORM</code>, <code>UR5_TOOL_TRANSFORM</code>, <code>UR5_JOINT_LIMITS</code>, <code>UR5_HOME_JOINTS</code></td>
+    </tr>
+    <tr>
+      <td>بازصادر کردن پارامترهای مشترک</td>
+      <td class="codecell"><code>robotics/forward_kinematics/<wbr>parameters.py</code></td>
+      <td class="codecell"><code>NUMBER_OF_JOINTS</code>, <code>UR5_DH_PARAMETERS</code>, <code>UR5_BASE_TRANSFORM</code>, <code>UR5_TOOL_TRANSFORM</code></td>
+    </tr>
+    <tr>
+      <td>اعتبارسنجی شش زاویهٔ مفصل متناهی</td>
+      <td class="codecell"><code>robotics/forward_kinematics/<wbr>validation.py</code></td>
+      <td class="codecell"><code>validate_joint_angles</code></td>
+    </tr>
+    <tr>
+      <td>فرمول <span class="formula-inline">A<sub>i</sub> = R<sub>z</sub> T<sub>z</sub> T<sub>x</sub> R<sub>x</sub></span> و ماتریس بسط‌یافته</td>
+      <td class="codecell"><code>robotics/forward_kinematics/<wbr>dh.py</code></td>
+      <td class="codecell"><code>dh_transform</code>, <code>joint_transform</code>, <code>standard_dh_transform</code></td>
+    </tr>
+    <tr>
+      <td>انباشت چهارچوب‌ها و ساخت <span class="formula-inline">T<sub>base_tool</sub></span></td>
+      <td class="codecell"><code>robotics/forward_kinematics/<wbr>chain.py</code></td>
+      <td class="codecell"><code>forward_kinematics_all</code>, <code>forward_kinematics_frames</code>, <code>forward_kinematics_transform</code>, <code>forward_kinematics_matrix</code></td>
+    </tr>
+    <tr>
+      <td>استخراج <code>Pose</code> از یک تبدیل</td>
+      <td class="codecell"><code>robotics/forward_kinematics/<wbr>chain.py</code> + <code>rotations.py</code></td>
+      <td class="codecell"><code>forward_kinematics</code>, <code>pose_from_transform</code></td>
+    </tr>
+    <tr>
+      <td>تبدیل ماتریس دوران ↔ کواترنیون</td>
+      <td class="codecell"><code>robotics/forward_kinematics/<wbr>rotations.py</code></td>
+      <td class="codecell"><code>rotation_matrix_to_quaternion</code>, <code>quaternion_to_rotation_matrix</code></td>
+    </tr>
+    <tr>
+      <td>تبدیل <code>Pose</code> به ماتریس</td>
+      <td class="codecell"><code>robotics/forward_kinematics/<wbr>rotations.py</code></td>
+      <td class="codecell"><code>transform_from_pose</code></td>
+    </tr>
+    <tr>
+      <td>کمک‌تابع دوران حول محور Z</td>
+      <td class="codecell"><code>robotics/forward_kinematics/<wbr>rotations.py</code></td>
+      <td class="codecell"><code>rotation_z</code></td>
+    </tr>
+    <tr>
+      <td>ژاکوبین هندسی ۶×۶</td>
+      <td class="codecell"><code>robotics/forward_kinematics/<wbr>jacobian.py</code></td>
+      <td class="codecell"><code>geometric_jacobian</code></td>
+    </tr>
+    <tr>
+      <td>ضرب، نرمال‌سازی، دوران بردار و خطای ژئودزیک کواترنیون</td>
+      <td class="codecell"><code>robotics/quaternion.py</code></td>
+      <td class="codecell"><code>multiply</code>, <code>normalize</code>, <code>from_axis_angle</code>, <code>rotate</code>, <code>rotate_vector</code>, <code>rotation_distance</code></td>
+    </tr>
+    <tr>
+      <td>نوع دادهٔ <code>Pose</code></td>
+      <td class="codecell"><code>teleop_contract.py</code></td>
+      <td class="codecell"><code>Pose</code></td>
+    </tr>
+    <tr>
+      <td>خواندن وضعیت ابزار و مفاصل از PyBullet</td>
+      <td class="codecell"><code>simulation/robot_model.py</code></td>
+      <td class="codecell"><code>get_joint_positions</code>, <code>get_tool_pose</code>, <code>joint_indices</code></td>
+    </tr>
+    <tr>
+      <td>مقایسهٔ زندهٔ FK با PyBullet</td>
+      <td class="codecell"><code>simulation/simulator.py</code></td>
+      <td class="codecell"><code>_feedback_text</code></td>
+    </tr>
+    <tr>
+      <td>رسم محورهای ابزار از جهت‌گیری FK</td>
+      <td class="codecell"><code>simulation/simulator.py</code></td>
+      <td class="codecell"><code>_update_tool_axes</code></td>
+    </tr>
+  </tbody>
+</table>
+</section>
+
+<section id="s14">
+<h2>۱۴. گراف فراخوانی</h2>
+
+<pre class="diagram"><code>forward_kinematics(q)
+└── forward_kinematics_transform(q)
+    └── forward_kinematics_all(q)
+        ├── validate_joint_angles(q)
+        ├── UR5_BASE_TRANSFORM
+        ├── joint_transform(0, q[0])
+        │   └── dh_transform(a, alpha, d, theta)
+        ├── joint_transform(1, q[1])
+        ├── ... through joint_transform(5, q[5])
+        └── UR5_TOOL_TRANSFORM
+    └── pose_from_transform(T)
+        └── rotation_matrix_to_quaternion(R)
+
+geometric_jacobian(q)
+├── validate_joint_angles(q)
+└── forward_kinematics_all(q)</code></pre>
+</section>
+
+<section id="s15">
+<h2>۱۵. فرض‌ها و نقاط توسعه</h2>
+
+<ul>
+  <li>
+    پایه در مبدأ URDF ثابت است. اگر پایهٔ ربات جابه‌جا شود، نتیجهٔ FK را از سمت چپ در وضعیت پایه
+    ضرب کنید: <span class="formula-inline">T<sub>world_tool</sub> = T<sub>world_base</sub> @ T<sub>base_tool</sub></span>.
+    کلاس <code>RobotModel</code> بارگذاری URDF با پایهٔ غیرهمانی را پشتیبانی می‌کند، اما خود بستهٔ
+    FK در چهارچوب <code>base_link</code> بیان می‌شود.
+  </li>
+  <li>
+    FK محدوده‌های مفاصل را اعمال نمی‌کند و زنجیرهٔ هندسی را برای هر زاویهٔ متناهی ارزیابی می‌کند.
+    کنترل‌کننده و URDF محدوده‌های فیزیکی را اعمال می‌کنند.
+  </li>
+  <li>در FK دینامیک، گرانش یا پاسخ برخورد وجود ندارد.</li>
+  <li>
+    آفست ابزار امروز همانی است. برای پشتیبانی از ابزار نصب‌شده،
+    <code>UR5_TOOL_TRANSFORM</code> را با تبدیل همگن مناسب جایگزین کنید.
+  </li>
+  <li>
+    تکینگی‌های ژاکوبین به پیکربندی وابسته‌اند و خطای FK نیستند. سینماتیک معکوس باید آن‌ها را
+    جداگانه تشخیص دهد.
+  </li>
+</ul>
+</section>
+
+<div class="doc-footer">
+  مستندات فارسی سینماتیک مستقیم UR5 • برگرفته از کد موجود در مخزن
+</div>
+</main>
+</body>
+</html>
