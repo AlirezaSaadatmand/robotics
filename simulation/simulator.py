@@ -1,15 +1,18 @@
-"""Real-time UR5 simulator with a Tkinter joint controller and FK feedback.
+"""Real-time UR5 simulator with an embedded robot view and WASD controller.
 
-Run ``python main.py`` to open the PyBullet view together with a Tkinter window
-containing one slider per joint, keyboard increment keys for every joint, and a
-reset button.  The Tkinter controls follow the same style as the existing
-``gui`` controls; the simulation loop advances the robot in real time and shows
-the forward-kinematics tool pose beside PyBullet's simulated tool pose.
+Run ``python main.py`` to open a single Tkinter window: the rendered UR5 view
+fills most of the window and the controller sidebar occupies a narrow strip on
+the right.  ``W``/``S`` jog the active joint smoothly (hold for continuous
+motion), ``A``/``D`` select a joint, and ``R`` resets to the home
+configuration.  Drag with the left mouse button to orbit the camera,
+right-drag to pan, use the wheel to zoom, and double-click to reset the view.
+The simulation loop advances the robot in real time and shows the
+forward-kinematics tool pose beside PyBullet's simulated tool pose.
 """
 
 from __future__ import annotations
 
-from math import degrees, radians
+from math import degrees
 from time import perf_counter
 from typing import Sequence
 
@@ -36,16 +39,105 @@ SUBSTEPS_PER_GUI_FRAME = 4
 GUI_FRAME_PERIOD = TIME_STEP * SUBSTEPS_PER_GUI_FRAME  # 60 Hz
 
 
+def _create_environment(client_id: int) -> None:
+    """Add a studio-style floor and subtle reference grid."""
+    floor_visual = bullet.createVisualShape(
+        bullet.GEOM_BOX,
+        halfExtents=[6.0, 6.0, 0.04],
+        rgbaColor=[0.62, 0.66, 0.72, 1.0],
+        physicsClientId=client_id,
+    )
+    floor_collision = bullet.createCollisionShape(
+        bullet.GEOM_BOX,
+        halfExtents=[6.0, 6.0, 0.04],
+        physicsClientId=client_id,
+    )
+    floor_id = bullet.createMultiBody(
+        baseMass=0.0,
+        baseCollisionShapeIndex=floor_collision,
+        baseVisualShapeIndex=floor_visual,
+        basePosition=[0.0, 0.0, -0.04],
+        physicsClientId=client_id,
+    )
+    try:
+        # A near-matte floor avoids a distracting highlight blob.
+        bullet.changeVisualShape(
+            floor_id,
+            -1,
+            specularColor=[0.02, 0.02, 0.03],
+            physicsClientId=client_id,
+        )
+    except Exception:
+        pass
+
+    extent = 4.0
+    spacing = 0.25
+    count = int(round(extent / spacing))
+    for index in range(-count, count + 1):
+        value = index * spacing
+        if index == 0:
+            color = (0.33, 0.37, 0.45)
+            line_width = 1.5
+        elif index % 4 == 0:
+            color = (0.44, 0.49, 0.57)
+            line_width = 1.2
+        else:
+            color = (0.53, 0.57, 0.64)
+            line_width = 1.0
+        bullet.addUserDebugLine(
+            [value, -extent, 0.002],
+            [value, extent, 0.002],
+            color,
+            lineWidth=line_width,
+            lifeTime=0.0,
+            physicsClientId=client_id,
+        )
+        bullet.addUserDebugLine(
+            [-extent, value, 0.002],
+            [extent, value, 0.002],
+            color,
+            lineWidth=line_width,
+            lifeTime=0.0,
+            physicsClientId=client_id,
+        )
+
+
+def _style_robot(client_id: int, robot_id: int) -> None:
+    """Give the UR5 a clean two-tone finish that reads well under shading."""
+    palette = (
+        (0.15, 0.18, 0.22, 1.0),  # base pedestal
+        (0.30, 0.39, 0.50, 1.0),  # shoulder
+        (0.69, 0.71, 0.75, 1.0),  # upper arm
+        (0.69, 0.71, 0.75, 1.0),  # forearm
+        (0.30, 0.39, 0.50, 1.0),  # wrist 1
+        (0.69, 0.71, 0.75, 1.0),  # wrist 2
+        (0.30, 0.39, 0.50, 1.0),  # wrist 3
+    )
+    specular = [0.38, 0.42, 0.48]
+    for link_index, rgba in enumerate(palette):
+        try:
+            bullet.changeVisualShape(
+                robot_id,
+                link_index,
+                rgbaColor=list(rgba),
+                specularColor=specular,
+                physicsClientId=client_id,
+            )
+        except Exception:
+            break
+
+
 def load_scene(client_id: int) -> RobotModel:
-    """Load the ground plane and UR5 into ``client_id`` and set the home pose."""
+    """Load the floor, UR5 into ``client_id`` and set the home pose."""
     bullet.setAdditionalSearchPath(
         pybullet_data.getDataPath(), physicsClientId=client_id
     )
     bullet.setGravity(0.0, 0.0, -9.81, physicsClientId=client_id)
     bullet.setTimeStep(TIME_STEP, physicsClientId=client_id)
-    bullet.loadURDF("plane.urdf", physicsClientId=client_id)
+    _create_environment(client_id)
 
     model = RobotModel(client_id)
+    _style_robot(client_id, model.robot_id)
     model.reset_to_home()
     return model
 
@@ -53,11 +145,14 @@ def load_scene(client_id: int) -> RobotModel:
 def setup_camera(client_id: int) -> None:
     """Configure the default camera view of the UR5."""
     bullet.configureDebugVisualizer(bullet.COV_ENABLE_GUI, 0, physicsClientId=client_id)
+    bullet.configureDebugVisualizer(
+        bullet.COV_ENABLE_SHADOWS, 1, physicsClientId=client_id
+    )
     bullet.resetDebugVisualizerCamera(
-        cameraDistance=1.35,
-        cameraYaw=45,
-        cameraPitch=-25,
-        cameraTargetPosition=(0.15, 0.0, 0.35),
+        cameraDistance=0.74,
+        cameraYaw=43.8,
+        cameraPitch=-16.8,
+        cameraTargetPosition=(0.05, 0.0, 0.50),
         physicsClientId=client_id,
     )
 
@@ -196,26 +291,79 @@ def _run_with_gui(max_steps: int | None) -> None:
     from tkinter import ttk
 
     from gui.joint_controls import create_joint_controls
+    from gui.robot_view import (
+        NativeRobotView,
+        RobotView,
+        hide_pybullet_windows,
+        list_pybullet_windows,
+        native_embedding_available,
+        preload_egl_renderer,
+    )
 
-    client_id = bullet.connect(bullet.GUI)
+    # Remember any PyBullet windows that already exist (for example from
+    # another running instance) so we only embed the window we create.
+    existing_windows = (
+        list_pybullet_windows() if native_embedding_available() else set()
+    )
+
+    client_id: int | None = None
+    use_native = False
     window = None
     try:
+        if native_embedding_available():
+            try:
+                client_id = bullet.connect(bullet.GUI)
+                # Hide PyBullet's top-level window until it is reparented into
+                # the Tk frame, avoiding a separate window flashing on screen.
+                hide_pybullet_windows(ignore_ids=existing_windows)
+                use_native = True
+            except Exception:
+                if client_id is not None and bullet.isConnected(client_id):
+                    try:
+                        bullet.disconnect(client_id)
+                    except Exception:
+                        pass
+                client_id = None
+                use_native = False
+
+        if not use_native:
+            client_id = bullet.connect(bullet.DIRECT)
+            # The EGL plugin must exist before the scene is loaded so it
+            # registers every visual shape.
+            preload_egl_renderer(client_id)
+
         model = load_scene(client_id)
         controller = RobotController(model)
         setup_camera(client_id)
-        axis_ids = _create_tool_axes(client_id)
-        text_item_id = -1
 
         window = tk.Tk()
-        window.title("UR5 Virtual Teleoperation - Joint Control")
-        window.minsize(420, 360)
+        window.title("UR5 Virtual Teleoperation")
+        window.minsize(920, 660)
 
-        status_label = ttk.Label(
-            window,
-            text="FK status: Ready",
-            padding=12,
+        screen_w = window.winfo_screenwidth()
+        screen_h = window.winfo_screenheight()
+        win_w = min(1240, max(920, screen_w - 80))
+        win_h = min(800, max(660, screen_h - 100))
+        pos_x = max(0, (screen_w - win_w) // 2)
+        pos_y = max(0, (screen_h - win_h) // 2)
+        window.geometry(f"{win_w}x{win_h}+{pos_x}+{pos_y}")
+
+        # The robot view takes all remaining space; the controller sidebar has
+        # a fixed narrow width on the right.
+        window.grid_columnconfigure(0, weight=1, minsize=520)
+        window.grid_columnconfigure(1, weight=0)
+        window.grid_rowconfigure(0, weight=1)
+
+        robot_view = (
+            NativeRobotView(window, width=880, height=760)
+            if use_native
+            else RobotView(window, width=880, height=760)
         )
-        status_label.pack(anchor="w")
+        robot_view.grid(row=0, column=0, sticky="nsew")
+
+        sidebar = ttk.Frame(window, width=340)
+        sidebar.pack_propagate(False)
+        sidebar.grid(row=0, column=1, sticky="ns", padx=(8, 10), pady=10)
 
         joint_limits_deg = tuple(
             (degrees(lower), degrees(upper))
@@ -223,100 +371,191 @@ def _run_with_gui(max_steps: int | None) -> None:
         )
         initial_joints_deg = tuple(degrees(q) for q in UR5_HOME_JOINTS)
 
-        def handle_joint_change(joints_deg):
-            target = tuple(radians(value) for value in joints_deg)
-            controller.set_joint_goal(target)
+        def handle_jog(joint_index, delta_radians):
+            controller.jog_joint(joint_index, delta_radians)
 
         def handle_reset():
             controller.reset()
-            status_label.configure(text="FK status: Reset to home")
 
-        controls_frame, _sliders = create_joint_controls(
-            window,
+        control_panel = create_joint_controls(
+            sidebar,
             joint_names=UR5_JOINT_NAMES,
             joint_limits_deg=joint_limits_deg,
             initial_joints_deg=initial_joints_deg,
-            on_change=handle_joint_change,
+            on_jog=handle_jog,
             on_reset=handle_reset,
         )
-        controls_frame.pack(fill="x", padx=12, pady=4)
+        control_panel.pack(fill="x")
+        control_panel.bind_keys(window)
 
         feedback_label = ttk.Label(
-            window,
+            sidebar,
             text="",
-            padding=12,
+            padding=(4, 8, 4, 4),
             justify="left",
+            wraplength=312,
+            font=("TkDefaultFont", -7),
         )
-        feedback_label.pack(anchor="w")
+        feedback_label.pack(fill="x", anchor="w")
+
+        ttk.Label(
+            sidebar,
+            text=(
+                "View: left-drag orbit · right/middle-drag pan\n"
+                "Wheel zoom · double-click reset"
+            ),
+            padding=(4, 8, 4, 4),
+            justify="left",
+            wraplength=312,
+            font=("TkDefaultFont", -7),
+            foreground="#64748b",
+        ).pack(fill="x", anchor="w")
+
+        if use_native:
+            try:
+                window.update()
+                robot_view.attach(client_id, ignore_window_ids=existing_windows)
+                robot_view.apply_camera(client_id)
+            except Exception:
+                # If embedding fails, reconnect headless and use the
+                # software/EGL canvas renderer in the same window layout.
+                try:
+                    robot_view.destroy()
+                except Exception:
+                    pass
+                if client_id is not None and bullet.isConnected(client_id):
+                    try:
+                        bullet.disconnect(client_id)
+                    except Exception:
+                        pass
+                client_id = bullet.connect(bullet.DIRECT)
+                preload_egl_renderer(client_id)
+                model = load_scene(client_id)
+                controller = RobotController(model)
+                setup_camera(client_id)
+                use_native = False
+                robot_view = RobotView(window, width=880, height=760)
+                robot_view.grid(row=0, column=0, sticky="nsew")
+                window.update_idletasks()
 
         running = True
         step_index = 0
-        next_frame = perf_counter()
+        last_tick = perf_counter()
+        accumulator = 0.0
+        last_feedback: str | None = None
+        last_render_joints: tuple[float, ...] | None = None
+        render_failed = False
+        max_substeps = SUBSTEPS_PER_GUI_FRAME * 8
 
         def close_window(*_args):
             nonlocal running
+            if not running:
+                return
             running = False
+            # Disconnect PyBullet before Tk destroys the host frame so the
+            # embedded OpenGL window is shut down cleanly by PyBullet.
+            if client_id is not None and bullet.isConnected(client_id):
+                try:
+                    bullet.disconnect(client_id)
+                except Exception:
+                    pass
             if window is not None:
                 try:
                     window.destroy()
                 except tk.TclError:
                     pass
 
+        def update_ui():
+            nonlocal last_feedback, last_render_joints, render_failed
+            joints = model.get_joint_positions()
+            control_panel.update_joint_angles(joints, controller.goal_joints)
+            moving_visually = last_render_joints is not None and any(
+                abs(a - b) > 1e-4
+                for a, b in zip(joints, last_render_joints)
+            )
+            # Quantize the visual key to 1e-3 rad (~0.06 deg, sub-pixel) so
+            # tiny settling motion does not force unnecessary redraws.
+            visual_key = tuple(round(value, 3) for value in joints)
+            try:
+                robot_view.render(
+                    client_id, scene_key=visual_key, moving=moving_visually
+                )
+                render_failed = False
+            except Exception:
+                # Keep the controller usable even if camera rendering fails.
+                if not render_failed:
+                    robot_view.show_message("Robot view unavailable")
+                    render_failed = True
+            last_render_joints = joints
+            feedback = _feedback_text(model, controller)
+            if feedback != last_feedback:
+                last_feedback = feedback
+                feedback_label.configure(text=feedback)
+
         def tick():
-            nonlocal running, step_index, next_frame, text_item_id
+            nonlocal running, step_index, last_tick, accumulator
 
             if not running:
                 return
-            if not bullet.isConnected(client_id):
+            if client_id is not None and not bullet.isConnected(client_id):
                 close_window()
                 return
 
-            _step_simulation(model, controller, SUBSTEPS_PER_GUI_FRAME)
-            step_index += SUBSTEPS_PER_GUI_FRAME
+            tick_start = perf_counter()
+            elapsed = max(0.0, tick_start - last_tick)
+            last_tick = tick_start
 
-            if step_index % 12 == 0:
-                fk_pose = forward_kinematics(model.get_joint_positions())
-                _update_tool_axes(
-                    axis_ids, fk_pose.position, fk_pose.orientation, client_id
-                )
-                text_item_id = _format_feedback(
-                    model, controller, text_item_id, client_id
-                )
-                feedback_label.configure(text=_feedback_text(model, controller))
-                status_label.configure(
-                    text=(
-                        "FK status: "
-                        + (controller.last_error or "tracking joint targets")
-                    )
-                )
+            # Fixed-step physics with a real-time accumulator keeps motion
+            # smooth and consistent even when a software camera frame takes
+            # longer than one display tick.
+            accumulator += elapsed
+            substeps = 0
+            while accumulator >= TIME_STEP and substeps < max_substeps:
+                controller.update(TIME_STEP)
+                model.step()
+                accumulator -= TIME_STEP
+                substeps += 1
+            if substeps >= max_substeps:
+                accumulator = 0.0
+            step_index += substeps
+
+            update_ui()
 
             if max_steps is not None and step_index >= max_steps:
                 close_window()
                 return
 
-            next_frame += GUI_FRAME_PERIOD
-            remaining = next_frame - perf_counter()
-            if remaining < 0.0:
-                next_frame = perf_counter()
-                remaining = 0.0
-            window.after(max(1, int(remaining * 1000)), tick)
+            # Schedule relative to the start of this tick so rendering time
+            # does not add an extra idle delay between frames.
+            frame_elapsed = perf_counter() - tick_start
+            delay_ms = max(1, int((GUI_FRAME_PERIOD - frame_elapsed) * 1000))
+            window.after(delay_ms, tick)
 
         window.protocol("WM_DELETE_WINDOW", close_window)
         window.after(0, tick)
+        window.focus_force()
         window.mainloop()
     except KeyboardInterrupt:
         pass
     finally:
-        if bullet.isConnected(client_id):
-            bullet.disconnect(client_id)
+        if window is not None:
+            try:
+                window.destroy()
+            except Exception:
+                pass
+        if client_id is not None and bullet.isConnected(client_id):
+            try:
+                bullet.disconnect(client_id)
+            except Exception:
+                pass
 
 
 def run_simulation(*, use_gui: bool = True, max_steps: int | None = None) -> None:
     """Run the UR5 simulation with a real-time joint controller.
 
-    With ``use_gui=True`` (default) the PyBullet 3D view opens alongside the
-    Tkinter joint control window.  ``use_gui=False`` runs a headless DIRECT
-    simulation, useful for tests.
+    With ``use_gui=True`` (default) one Tkinter window shows the embedded
+    PyBullet robot view together with the WASD controller panel.
+    ``use_gui=False`` runs a headless DIRECT simulation, useful for tests.
     """
     if use_gui:
         _run_with_gui(max_steps)
