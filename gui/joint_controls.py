@@ -1,13 +1,25 @@
-"""WASD joint controller sidebar for the UR5 simulator.
+"""WASD joint controller sidebar for the UR5 simulator (forward kinematics).
 
 Controls:
     - ``W`` / ``S``: jog the active joint positive / negative; hold for smooth
       continuous motion
     - ``A`` / ``D``: select the previous / next joint
     - ``R``: reset the robot and controller to the home configuration
+    - Per-joint sliders: drag to set a joint goal directly
+    - Step selector: choose the angle applied by one ``W`` / ``S`` tap
 
 The same actions are available as clickable on-screen buttons (W/S buttons
 also support press-and-hold).  Joint rows can be clicked to select a joint.
+
+Shortcuts also work when a non-Latin keyboard layout (for example Persian) is
+active: the physical W/A/S/D/R keys are recognized by their key codes on X11
+and Windows.
+
+The public interface (constructor arguments, ``bind_keys``,
+``update_joint_angles``, ``reset`` and the ``on_jog(index, delta_rad)`` /
+``on_reset()`` callbacks) is unchanged, so ``simulation/simulator.py`` works
+without modification.  Sliders reuse ``on_jog`` by sending the difference
+between the requested and the current goal angle.
 """
 
 from __future__ import annotations
@@ -26,15 +38,51 @@ _HOLD_INTERVAL_MS = 50
 _RELEASE_GRACE_MS = 120
 
 # Negative font sizes are pixel sizes, independent of display DPI scaling, so
-# the sidebar stays compact on high-DPI screens.
-_TITLE_FONT = ("TkDefaultFont", -11, "bold")
-_HEADING_FONT = ("TkDefaultFont", -9, "bold")
-_BODY_FONT = ("TkDefaultFont", -8)
-_SMALL_FONT = ("TkDefaultFont", -7)
+# the sidebar layout stays predictable.  Sizes are chosen to stay readable on
+# Linux desktops while still fitting the fixed-width sidebar.
+_TITLE_FONT = ("TkDefaultFont", -14, "bold")
+_HEADING_FONT = ("TkDefaultFont", -12, "bold")
+_BODY_FONT = ("TkDefaultFont", -11)
+_BODY_BOLD_FONT = ("TkDefaultFont", -11, "bold")
+_SMALL_FONT = ("TkDefaultFont", -10)
+_TABLE_HEADER_FONT = ("TkDefaultFont", -10, "bold")
+
+# Selectable jog step sizes (degrees per W/S tap).
+_STEP_CHOICES_DEG = (0.5, 1.0, 2.0, 5.0)
+
+# A goal closer than this to a joint limit is reported as "at limit".
+_LIMIT_TOLERANCE_DEG = 0.05
+
+# Colours.
+_ACTIVE_BACKGROUND = "#dbeafe"
+_LIMIT_FOREGROUND = "#b91c1c"
+_HEADER_FOREGROUND = "#64748b"
+
+# Shortcut keys handled by this panel.
+_COMMAND_KEYS = frozenset(("w", "a", "s", "d", "r"))
+
+# Physical key codes of W/A/S/D/R, used only when the active keyboard layout
+# produces non-Latin characters (for example the Persian layout).
+_PHYSICAL_KEYCODES = {
+    # X11 / evdev key codes.
+    "x11": {25: "w", 38: "a", 39: "s", 40: "d", 27: "r"},
+    # Windows virtual-key codes.
+    "win32": {87: "w", 65: "a", 83: "s", 68: "d", 82: "r"},
+}
+
+
+def _short_joint_name(name: str) -> str:
+    """``shoulder_pan_joint`` -> ``shoulder pan``."""
+    return name.replace("_joint", "").replace("_", " ")
+
+
+def _compact_joint_name(name: str) -> str:
+    """``shoulder_pan_joint`` -> ``pan`` (fits the narrow joint table)."""
+    return name.replace("_joint", "").replace("shoulder_", "").replace("_", " ")
 
 
 class JointControlPanel(ttk.Frame):
-    """Compact keyboard/button controller panel for the six UR5 joints."""
+    """Compact keyboard/button/slider controller panel for the UR5 joints."""
 
     def __init__(
         self,
@@ -62,6 +110,8 @@ class JointControlPanel(ttk.Frame):
                 "joint_names, joint_limits_deg, and initial_joints_deg "
                 "must have equal lengths."
             )
+        if any(lower >= upper for lower, upper in self._limits_deg):
+            raise ValueError("each joint limit must satisfy lower < upper.")
         if not math.isfinite(float(step_deg)) or float(step_deg) <= 0.0:
             raise ValueError("step_deg must be positive and finite.")
 
@@ -82,13 +132,29 @@ class JointControlPanel(ttk.Frame):
         self._release_job: str | None = None
         self._key_window: tk.Misc | None = None
 
+        # Slider state.
+        self._sliders: list[ttk.Scale] = []
+        self._dragging_joint: int | None = None
+        self._syncing_sliders = False
+
+        # Layout-independent shortcut support.
+        try:
+            windowing_system = str(self.tk.call("tk", "windowingsystem"))
+        except tk.TclError:
+            windowing_system = ""
+        self._physical_keys = _PHYSICAL_KEYCODES.get(windowing_system, {})
+
         try:
             self._default_background = self.master.winfo_toplevel().cget("background")
         except tk.TclError:
             self._default_background = "#f0f0f0"
+        probe = tk.Label(self)
+        self._default_foreground = probe.cget("foreground")
+        probe.destroy()
 
         style = ttk.Style(self)
         style.configure("Compact.TButton", font=_BODY_FONT, padding=(4, 2))
+        style.configure("Compact.TRadiobutton", font=_SMALL_FONT)
 
         ttk.Label(
             self,
@@ -98,8 +164,8 @@ class JointControlPanel(ttk.Frame):
 
         ttk.Label(
             self,
-            text="Hold W / S to jog smoothly · A / D select · R reset",
-            wraplength=308,
+            text="Hold W / S to jog · A / D select · R reset · drag a slider to set a goal",
+            wraplength=300,
             justify="left",
             font=_SMALL_FONT,
         ).pack(anchor="w", pady=(2, 7))
@@ -112,7 +178,12 @@ class JointControlPanel(ttk.Frame):
         self._active_label.pack(anchor="w")
 
         self._active_angle_label = ttk.Label(self, text="", font=_BODY_FONT)
-        self._active_angle_label.pack(anchor="w", pady=(1, 8))
+        self._active_angle_label.pack(anchor="w", pady=(1, 0))
+
+        self._active_range_label = ttk.Label(
+            self, text="", font=_SMALL_FONT, foreground=_HEADER_FOREGROUND
+        )
+        self._active_range_label.pack(anchor="w", pady=(0, 8))
 
         # On-screen WASD keypad (mirrors the keyboard bindings).
         keypad = ttk.Frame(self)
@@ -149,12 +220,23 @@ class JointControlPanel(ttk.Frame):
         add_jog_button("S  −", 1, 1, -1.0)
         add_action_button("D  ▶", 1, 2, self.select_next)
 
-        ttk.Label(
-            self,
-            text=f"{float(step_deg):.1f}° per tap · hold to move continuously",
-            font=_SMALL_FONT,
-        ).pack(anchor="center", pady=(0, 7))
+        # Step-size selector (degrees per W/S tap).
+        step_frame = ttk.Frame(self)
+        step_frame.pack(fill="x", pady=(2, 7))
+        ttk.Label(step_frame, text="Step per tap:", font=_SMALL_FONT).pack(side="left")
+        self._step_var = tk.DoubleVar(self, value=float(step_deg))
+        for value in sorted(set(_STEP_CHOICES_DEG) | {float(step_deg)}):
+            ttk.Radiobutton(
+                step_frame,
+                text=f"{value:g}°",
+                value=value,
+                variable=self._step_var,
+                command=self._on_step_change,
+                takefocus=False,
+                style="Compact.TRadiobutton",
+            ).pack(side="left", padx=(6, 0))
 
+        # Joint table: marker | name | goal slider | measured | goal.
         joint_list = tk.Frame(
             self,
             background=self._default_background,
@@ -163,13 +245,15 @@ class JointControlPanel(ttk.Frame):
             padx=4,
             pady=2,
         )
-        joint_list.pack(fill="x", pady=(0, 8))
+        joint_list.pack(fill="x", pady=(0, 4))
+        joint_list.grid_columnconfigure(2, weight=1)
 
         headers = (
             ("", 2, "w"),
-            ("Joint", 15, "w"),
-            ("Now°", 7, "e"),
-            ("Goal°", 7, "e"),
+            ("Joint", 10, "w"),
+            ("Set goal", 0, "center"),
+            ("Now°", 6, "e"),
+            ("Goal°", 6, "e"),
         )
         for column, (text, width, anchor) in enumerate(headers):
             tk.Label(
@@ -178,8 +262,8 @@ class JointControlPanel(ttk.Frame):
                 width=width,
                 anchor=anchor,
                 background=self._default_background,
-                foreground="#64748b",
-                font=("TkDefaultFont", -7, "bold"),
+                foreground=_HEADER_FOREGROUND,
+                font=_TABLE_HEADER_FONT,
             ).grid(row=0, column=column, sticky="ew", padx=1)
 
         self._joint_rows: list[dict[str, tk.Label]] = []
@@ -195,29 +279,49 @@ class JointControlPanel(ttk.Frame):
             marker.grid(row=row_number, column=0, sticky="w", padx=1)
             name_label = tk.Label(
                 joint_list,
-                text=f"J{index + 1} {name.replace('_joint', '').replace('_', ' ')}",
-                width=15,
+                text=f"J{index + 1} {_compact_joint_name(name)}",
+                width=10,
                 anchor="w",
                 background=self._default_background,
                 font=_BODY_FONT,
             )
             name_label.grid(row=row_number, column=1, sticky="w", padx=1)
+
+            lower_deg, upper_deg = self._limits_deg[index]
+            slider = ttk.Scale(
+                joint_list,
+                from_=lower_deg,
+                to=upper_deg,
+                orient="horizontal",
+                length=80,
+                takefocus=False,
+                command=lambda value, i=index: self._on_slider_moved(i, value),
+            )
+            slider.grid(row=row_number, column=2, sticky="ew", padx=3, pady=1)
+            slider.bind(
+                "<ButtonPress-1>",
+                lambda _event, i=index: self._on_slider_press(i),
+                add="+",
+            )
+            slider.bind("<ButtonRelease-1>", self._on_slider_release, add="+")
+            self._sliders.append(slider)
+
             angle_label = tk.Label(
                 joint_list,
-                width=7,
+                width=6,
                 anchor="e",
                 background=self._default_background,
                 font=_BODY_FONT,
             )
-            angle_label.grid(row=row_number, column=2, sticky="e", padx=1)
+            angle_label.grid(row=row_number, column=3, sticky="e", padx=1)
             goal_label = tk.Label(
                 joint_list,
-                width=7,
+                width=6,
                 anchor="e",
                 background=self._default_background,
                 font=_BODY_FONT,
             )
-            goal_label.grid(row=row_number, column=3, sticky="e", padx=1)
+            goal_label.grid(row=row_number, column=4, sticky="e", padx=1)
 
             row = {
                 "marker": marker,
@@ -232,6 +336,18 @@ class JointControlPanel(ttk.Frame):
                     lambda _event, i=index: self.select_joint(i),
                 )
 
+        # Joint-limit warning.  A blank line is kept so the layout does not
+        # jump when a warning appears or disappears.
+        self._limit_label = ttk.Label(
+            self,
+            text=" ",
+            font=_SMALL_FONT,
+            foreground=_LIMIT_FOREGROUND,
+            wraplength=300,
+            justify="left",
+        )
+        self._limit_label.pack(anchor="w", pady=(0, 6))
+
         ttk.Button(
             self,
             text="Reset to Home (R)",
@@ -240,7 +356,7 @@ class JointControlPanel(ttk.Frame):
             style="Compact.TButton",
         ).pack(fill="x")
 
-        self._refresh()
+        self._refresh(force=True)
 
     # ------------------------------------------------------------------
     # Public properties and callbacks
@@ -287,6 +403,7 @@ class JointControlPanel(ttk.Frame):
     def reset(self) -> None:
         """Reset the displayed state and notify the controller reset handler."""
         self._stop_hold()
+        self._dragging_joint = None
         self._selected = 0
         self._current_rad = tuple(math.radians(value) for value in self._initial_deg)
         self._goal_rad = self._current_rad
@@ -311,6 +428,67 @@ class JointControlPanel(ttk.Frame):
         self._current_rad = current
         self._goal_rad = goal
         self._refresh()
+
+    # ------------------------------------------------------------------
+    # Step size
+    # ------------------------------------------------------------------
+    def _on_step_change(self) -> None:
+        try:
+            step_deg = float(self._step_var.get())
+        except (tk.TclError, ValueError):
+            return
+        if math.isfinite(step_deg) and step_deg > 0.0:
+            self._step_rad = math.radians(step_deg)
+
+    # ------------------------------------------------------------------
+    # Sliders
+    # ------------------------------------------------------------------
+    def _on_slider_press(self, index: int) -> None:
+        # Mark the slider as user-controlled before Tk's class binding moves
+        # it, so periodic refreshes do not fight the drag.
+        self._dragging_joint = index
+        if index != self._selected:
+            self.select_joint(index)
+
+    def _on_slider_release(self, _event) -> None:
+        self._dragging_joint = None
+        self._refresh(force=True)
+
+    def _on_slider_moved(self, index: int, value) -> None:
+        # Only react to real user interaction with this slider; programmatic
+        # updates made while synchronizing with the controller are ignored.
+        if self._syncing_sliders or self._dragging_joint != index:
+            return
+        try:
+            target_deg = float(value)
+        except (TypeError, ValueError):
+            return
+        lower_deg, upper_deg = self._limits_deg[index]
+        target_deg = min(max(target_deg, lower_deg), upper_deg)
+        target_rad = math.radians(target_deg)
+        delta = target_rad - self._goal_rad[index]
+        if abs(delta) < 1e-6:
+            return
+        if self._on_jog is not None:
+            self._on_jog(index, delta)
+        # Track the new goal immediately so further drag events before the
+        # next controller update compute their delta from the right value.
+        goal = list(self._goal_rad)
+        goal[index] = target_rad
+        self._goal_rad = tuple(goal)
+        self._refresh()
+
+    def _sync_sliders(self) -> None:
+        self._syncing_sliders = True
+        try:
+            for index, slider in enumerate(self._sliders):
+                if index == self._dragging_joint:
+                    continue
+                value = math.degrees(self._goal_rad[index])
+                if abs(float(slider.get()) - value) > 0.05:
+                    slider.set(value)
+        finally:
+            self._syncing_sliders = False
 
     # ------------------------------------------------------------------
     # Press-and-hold jogging
@@ -362,12 +540,26 @@ class JointControlPanel(ttk.Frame):
     # ------------------------------------------------------------------
     # Key handling and display
     # ------------------------------------------------------------------
-    @staticmethod
-    def _event_key(event) -> str:
-        key = (getattr(event, "char", "") or "").lower()
-        if not key:
-            key = (getattr(event, "keysym", "") or "").lower()
-        return key
+    def _event_key(self, event) -> str:
+        """Return the shortcut name for ``event`` (``"w"``, ``"a"``, ...).
+
+        Latin layouts are read from the typed character / keysym.  When the
+        layout produces non-Latin characters (for example Persian), the
+        physical key code is used so W/A/S/D/R keep working.
+        """
+        char = getattr(event, "char", "") or ""
+        keysym = getattr(event, "keysym", "") or ""
+        for candidate in (char.lower(), keysym.lower()):
+            if candidate in _COMMAND_KEYS:
+                return candidate
+        # A printable Latin character means a Latin layout produced some
+        # other key: it is not one of our shortcuts.
+        if len(char) == 1 and char.isascii() and char.isprintable():
+            return char.lower()
+        physical = self._physical_keys.get(getattr(event, "keycode", None))
+        if physical is not None:
+            return physical
+        return keysym.lower() or char.lower()
 
     def _handle_key(self, event) -> str | None:
         if event.state & _SHORTCUT_MODIFIERS:
@@ -428,6 +620,16 @@ class JointControlPanel(ttk.Frame):
         if self._key_window is not None and event.widget is self._key_window:
             self._stop_hold()
 
+    def _limit_side(self, index: int) -> float | None:
+        """Return the limit (deg) the goal of joint ``index`` sits on, if any."""
+        goal_deg = math.degrees(self._goal_rad[index])
+        lower_deg, upper_deg = self._limits_deg[index]
+        if goal_deg >= upper_deg - _LIMIT_TOLERANCE_DEG:
+            return upper_deg
+        if goal_deg <= lower_deg + _LIMIT_TOLERANCE_DEG:
+            return lower_deg
+        return None
+
     def _refresh(self, *, force: bool = False) -> None:
         state = (self._selected, self._current_rad, self._goal_rad)
         if not force and state == self._last_display_state:
@@ -435,32 +637,42 @@ class JointControlPanel(ttk.Frame):
         self._last_display_state = state
 
         name = self._names[self._selected]
-        short_name = name.replace("_joint", "").replace("_", " ")
         self._active_label.configure(
-            text=f"Active: J{self._selected + 1} — {short_name}"
+            text=f"Active: J{self._selected + 1} — {_short_joint_name(name)}"
         )
         current_deg = math.degrees(self._current_rad[self._selected])
         goal_deg = math.degrees(self._goal_rad[self._selected])
         self._active_angle_label.configure(
             text=f"Now: {current_deg:6.1f}°    Target: {goal_deg:6.1f}°"
         )
+        lower_deg, upper_deg = self._limits_deg[self._selected]
+        self._active_range_label.configure(
+            text=f"Range: {lower_deg:+.0f}° … {upper_deg:+.0f}°"
+        )
 
+        warnings = []
         for index, row in enumerate(self._joint_rows):
             active = index == self._selected
-            background = "#dbeafe" if active else self._default_background
+            background = _ACTIVE_BACKGROUND if active else self._default_background
             for widget in row.values():
                 widget.configure(background=background)
             row["marker"].configure(text="▶" if active else "")
-            row["name"].configure(
-                text=f"J{index + 1} {self._names[index].replace('_joint', '').replace('_', ' ')}",
-                font=(
-                    ("TkDefaultFont", -8, "bold")
-                    if active
-                    else _BODY_FONT
+            row["name"].configure(font=_BODY_BOLD_FONT if active else _BODY_FONT)
+            row["angle"].configure(text=f"{math.degrees(self._current_rad[index]):6.1f}")
+            limit = self._limit_side(index)
+            row["goal"].configure(
+                text=f"{math.degrees(self._goal_rad[index]):6.1f}",
+                foreground=(
+                    _LIMIT_FOREGROUND if limit is not None else self._default_foreground
                 ),
             )
-            row["angle"].configure(text=f"{math.degrees(self._current_rad[index]):7.1f}")
-            row["goal"].configure(text=f"{math.degrees(self._goal_rad[index]):7.1f}")
+            if limit is not None:
+                warnings.append(f"J{index + 1} ({limit:+.0f}°)")
+
+        self._limit_label.configure(
+            text=("⚠ Joint limit reached: " + ", ".join(warnings)) if warnings else " "
+        )
+        self._sync_sliders()
 
 
 def create_joint_controls(
