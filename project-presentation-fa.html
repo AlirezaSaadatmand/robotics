@@ -1,0 +1,1486 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<link rel="alternate" hreflang="en" href="project-presentation.html">
+<title>مرور پروژه · تله‌اپراتوری مجازی UR5</title>
+<meta name="description" content="مرور کوتاه چهارنفرهٔ پروژهٔ تله‌اپراتوری مجازی UR5: شبیه‌ساز و سینماتیک مستقیم، ریاضی جهت‌گیری، سینماتیک معکوس و یکپارچه‌سازی رابط کاربری.">
+<style>
+  :root {
+    --ink: #13252b;
+    --ink-soft: #33494d;
+    --muted: #5d7271;
+    --paper: #f5f2e8;
+    --card: #fdfbf6;
+    --line: rgba(19, 37, 43, .14);
+    --line-strong: rgba(19, 37, 43, .26);
+    --lime: #d9f26b;
+    --green: #176453;
+    --green-deep: #0e5043;
+    --teal: #2b7b82;
+    --orange: #dc7a43;
+    --amber: #f0b45a;
+    --dark: #0e1b1a;
+    --dark-2: #162a28;
+    --on-dark: #f2f1e8;
+    --on-dark-muted: #a3b9b4;
+    --sans: "Vazirmatn", "Vazir", "IRANSansX", "Noto Sans Arabic", Tahoma, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    --mono: "SFMono-Regular", "Cascadia Code", "JetBrains Mono", "DejaVu Sans Mono", Consolas, monospace;
+    --shadow: 0 18px 38px -32px rgba(14, 27, 26, .5);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    overflow: hidden;
+    background: #0b1514;
+    color: var(--ink);
+    font-family: var(--sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  button { font: inherit; }
+  sub { font-size: .68em; line-height: 0; }
+  code {
+    font-family: var(--mono);
+    font-size: .86em;
+    padding: .08em .34em;
+    border: 1px solid rgba(19, 37, 43, .08);
+    border-radius: 5px;
+    background: rgba(19, 37, 43, .065);
+    color: var(--green-deep);
+    white-space: nowrap;
+  }
+  .nowrap { white-space: nowrap; }
+  .ltr { direction: ltr; unicode-bidi: isolate; }
+  .sr-only {
+    position: absolute;
+    width: 1px; height: 1px;
+    padding: 0; margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  /* ---------- Deck shell ---------- */
+  .progress {
+    position: fixed;
+    inset: 0 0 auto 0;
+    height: 3px;
+    z-index: 50;
+    background: rgba(255, 255, 255, .06);
+    pointer-events: none;
+  }
+  .progress span {
+    display: block;
+    height: 100%;
+    background: var(--lime);
+    transform-origin: left center;
+    transform: scaleX(.2);
+    transition: transform .4s cubic-bezier(.2, .8, .2, 1);
+  }
+  .deck {
+    position: relative;
+    height: calc(100dvh - 56px);
+    overflow: hidden;
+    background: var(--dark);
+  }
+  .slide {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    padding: clamp(20px, 2.8vw, 36px) clamp(24px, 5vw, 80px) clamp(14px, 1.8vw, 22px);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    overflow: hidden;
+    transform: translateY(10px) scale(.995);
+    transition: opacity .35s ease, transform .45s cubic-bezier(.2, .8, .2, 1), visibility .35s;
+  }
+  .slide.is-active {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: none;
+    z-index: 1;
+  }
+  .slide--paper {
+    background:
+      radial-gradient(900px 520px at 100% -12%, rgba(217, 242, 107, .32), transparent 62%),
+      linear-gradient(140deg, #f8f5ec 0%, #f0ecdf 100%);
+    color: var(--ink);
+  }
+  .slide--paper::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image: radial-gradient(rgba(19, 37, 43, .17) 1px, transparent 1.3px);
+    background-size: 26px 26px;
+    -webkit-mask-image: linear-gradient(115deg, transparent 38%, #000 100%);
+    mask-image: linear-gradient(115deg, transparent 38%, #000 100%);
+    opacity: .55;
+    pointer-events: none;
+  }
+  .slide--dark {
+    background:
+      radial-gradient(900px 560px at 84% 12%, rgba(217, 242, 107, .13), transparent 60%),
+      radial-gradient(720px 600px at 0% 100%, rgba(43, 123, 130, .24), transparent 62%),
+      var(--dark);
+    color: var(--on-dark);
+  }
+  .slide--dark::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image: radial-gradient(rgba(242, 241, 232, .16) 1px, transparent 1.3px);
+    background-size: 28px 28px;
+    -webkit-mask-image: radial-gradient(circle at 74% 48%, #000, transparent 68%);
+    mask-image: radial-gradient(circle at 74% 48%, #000, transparent 70%);
+    pointer-events: none;
+  }
+  .wrap {
+    position: relative;
+    z-index: 1;
+    width: min(1240px, 100%);
+    height: 100%;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+  }
+  .slide-body {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+
+  /* ---------- Reveal animation ---------- */
+  .reveal {
+    opacity: 0;
+    transform: translateY(14px);
+    transition: opacity .5s ease, transform .55s cubic-bezier(.2, .8, .2, 1);
+    transition-delay: 0s;
+  }
+  .slide.is-active .reveal {
+    opacity: 1;
+    transform: none;
+    transition-delay: var(--d, 0ms);
+  }
+
+  /* ---------- Shared slide typography ---------- */
+  .slide-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-height: 24px;
+    flex: none;
+  }
+  .slide--dark code {
+    border-color: rgba(242, 241, 232, .1);
+    background: rgba(242, 241, 232, .075);
+    color: var(--lime);
+  }
+  .kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    font-family: var(--mono);
+    font-size: clamp(.66rem, .8vw, .78rem);
+    font-weight: 600;
+    letter-spacing: .11em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    white-space: nowrap;
+  }
+  .kicker-num {
+    display: inline-grid;
+    place-items: center;
+    min-width: 25px;
+    height: 21px;
+    padding: 0 6px;
+    border-radius: 6px;
+    background: var(--ink);
+    color: var(--lime);
+    font-size: .68rem;
+    letter-spacing: .04em;
+  }
+  .slide-tag {
+    font-family: var(--mono);
+    font-size: clamp(.62rem, .74vw, .72rem);
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .slide--dark .kicker { color: var(--on-dark-muted); }
+  .slide--dark .kicker-num { background: var(--lime); color: var(--ink); }
+  .slide--dark .slide-tag { color: #7f9893; }
+
+  h2 {
+    margin: clamp(6px, .9vw, 12px) 0 clamp(10px, 1.3vw, 16px);
+    max-width: 1100px;
+    font-size: clamp(1.55rem, 2.55vw, 2.3rem);
+    line-height: 1.1;
+    font-weight: 800;
+    letter-spacing: -.035em;
+    color: var(--ink);
+  }
+  .hl {
+    padding: 0 .06em;
+    color: var(--green-deep);
+    background: linear-gradient(180deg, transparent 63%, rgba(217, 242, 107, .96) 63%, rgba(217, 242, 107, .96) 93%, transparent 93%);
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+  .slide--dark h2 { color: var(--on-dark); }
+  .slide--dark .hl { color: var(--lime); background: none; padding: 0; }
+  .label {
+    display: block;
+    font-family: var(--mono);
+    font-size: clamp(.62rem, .72vw, .7rem);
+    font-weight: 600;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .panel {
+    background: rgba(253, 251, 246, .86);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    box-shadow: var(--shadow);
+  }
+
+  /* ---------- Title slide ---------- */
+  .slide--title {
+    padding: clamp(20px, 2.8vw, 36px) clamp(24px, 5vw, 80px) clamp(12px, 1.6vw, 20px);
+  }
+  .title-grid {
+    position: relative;
+    z-index: 1;
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    max-width: 1240px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: 1.04fr .96fr;
+    align-items: center;
+    gap: clamp(18px, 2.8vw, 44px);
+  }
+  .eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: clamp(10px, 1.4vw, 18px);
+    font-family: var(--mono);
+    font-size: clamp(.64rem, .78vw, .76rem);
+    font-weight: 600;
+    letter-spacing: .11em;
+    text-transform: uppercase;
+    color: var(--lime);
+  }
+  .eyebrow::before {
+    content: "";
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--lime);
+    box-shadow: 0 0 0 4px rgba(217, 242, 107, .15);
+  }
+  .title-copy h1 {
+    margin: 0 0 clamp(12px, 1.6vw, 20px);
+    font-size: clamp(2.9rem, 5.4vw, 5rem);
+    line-height: .96;
+    font-weight: 800;
+    letter-spacing: -.055em;
+    color: var(--on-dark);
+  }
+  .title-copy h1 .lime { color: var(--lime); }
+  .lede {
+    max-width: 560px;
+    margin: 0 0 clamp(16px, 2vw, 26px);
+    font-size: clamp(.96rem, 1.22vw, 1.14rem);
+    line-height: 1.55;
+    color: var(--on-dark-muted);
+  }
+  .title-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: clamp(12px, 1.6vw, 24px);
+  }
+  .title-facts div {
+    display: flex;
+    align-items: baseline;
+    gap: 9px;
+    padding-inline-end: clamp(12px, 1.6vw, 24px);
+    border-inline-end: 1px solid rgba(242, 241, 232, .15);
+  }
+  .title-facts div:last-child { border-inline-end: 0; padding-inline-end: 0; }
+  .title-facts strong {
+    font-family: var(--mono);
+    font-size: clamp(1.45rem, 2.2vw, 2rem);
+    line-height: 1;
+    letter-spacing: -.04em;
+    color: var(--lime);
+  }
+  .title-facts span {
+    font-size: clamp(.76rem, .88vw, .88rem);
+    color: var(--on-dark-muted);
+  }
+  .title-foot {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    width: 100%;
+    max-width: 1240px;
+    margin: clamp(8px, 1.1vw, 14px) auto 0;
+    padding-top: 9px;
+    border-top: 1px solid rgba(242, 241, 232, .1);
+    font-family: var(--mono);
+    font-size: clamp(.62rem, .74vw, .72rem);
+    letter-spacing: .04em;
+    color: #7f9893;
+  }
+  .title-foot .meta { color: var(--lime); }
+
+  /* Presenter lineup on the title slide */
+  .lineup {
+    display: flex;
+    flex-direction: column;
+    gap: clamp(7px, .85vw, 10px);
+    padding: clamp(12px, 1.5vw, 19px);
+    border: 1px solid rgba(217, 242, 107, .24);
+    border-radius: 20px;
+    background: rgba(22, 42, 40, .82);
+    box-shadow: 0 30px 70px -35px rgba(0, 0, 0, .8);
+  }
+  .lineup-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .lineup-head .label { color: var(--lime); }
+  .lineup-hint {
+    font-family: var(--mono);
+    font-size: .62rem;
+    letter-spacing: .05em;
+    color: #7f9893;
+  }
+  .lineup-item {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+    padding: clamp(6px, .72vw, 9px) clamp(8px, .9vw, 11px);
+    border: 1px solid rgba(242, 241, 232, .09);
+    border-inline-start: 3px solid var(--role);
+    border-radius: 11px;
+    background: rgba(242, 241, 232, .045);
+    color: inherit;
+    text-decoration: none;
+    transition: border-color .2s ease, background .2s ease;
+  }
+  .lineup-item:hover,
+  .lineup-item:focus-visible {
+    border-color: rgba(217, 242, 107, .5);
+    border-inline-start-color: var(--role);
+    background: rgba(217, 242, 107, .075);
+    outline: none;
+  }
+  .lineup-num {
+    font-family: var(--mono);
+    font-size: .72rem;
+    font-weight: 700;
+    color: var(--role);
+  }
+  .lineup-body { min-width: 0; }
+  .lineup-role {
+    display: block;
+    font-family: var(--mono);
+    font-size: .6rem;
+    font-weight: 600;
+    letter-spacing: .07em;
+    text-transform: uppercase;
+    color: var(--role);
+  }
+  .lineup-name {
+    display: block;
+    margin-top: 1px;
+    font-size: clamp(.84rem, .98vw, .96rem);
+    font-weight: 700;
+    line-height: 1.25;
+    color: var(--on-dark);
+  }
+  .lineup-note {
+    display: block;
+    margin-top: 1px;
+    font-size: clamp(.68rem, .78vw, .76rem);
+    line-height: 1.35;
+    color: var(--on-dark-muted);
+  }
+  .lineup-go { display: inline-grid; place-items: center; color: #7f9893; }
+  .lineup-go svg { width: 14px; height: 14px; }
+  .lineup-item:hover .lineup-go { color: var(--lime); }
+  .lineup-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px 6px;
+    margin-top: 2px;
+    padding-top: 8px;
+    border-top: 1px solid rgba(242, 241, 232, .1);
+    font-family: var(--mono);
+    font-size: clamp(.58rem, .68vw, .66rem);
+    line-height: 1.4;
+    color: #7f9893;
+  }
+  .lineup-foot b { color: var(--lime); font-weight: 600; }
+
+  /* ---------- Part slides ---------- */
+  .part-slide .kicker-num { background: var(--role); color: #fff; }
+  .part-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.16fr) minmax(0, .84fr);
+    gap: clamp(12px, 1.55vw, 20px);
+    align-items: stretch;
+  }
+  .main-panel {
+    display: flex;
+    flex-direction: column;
+    gap: clamp(7px, .85vw, 10px);
+    padding: clamp(13px, 1.45vw, 19px) clamp(15px, 1.65vw, 22px);
+  }
+  .points {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: clamp(7px, .9vw, 11px);
+  }
+  .point {
+    display: grid;
+    grid-template-columns: 27px minmax(0, 1fr);
+    align-items: start;
+    gap: 10px;
+  }
+  .point-num {
+    display: inline-grid;
+    place-items: center;
+    width: 25px; height: 25px;
+    border-radius: 8px;
+    background: var(--role);
+    color: #fff;
+    font-family: var(--mono);
+    font-size: .7rem;
+    font-weight: 700;
+  }
+  .point h3 {
+    margin: 0 0 2px;
+    font-size: clamp(.88rem, 1.02vw, 1rem);
+    font-weight: 750;
+    line-height: 1.25;
+    letter-spacing: -.01em;
+    color: var(--ink);
+  }
+  .point p {
+    margin: 0;
+    font-size: clamp(.78rem, .9vw, .9rem);
+    line-height: 1.48;
+    color: var(--ink-soft);
+  }
+  .side-panel {
+    display: flex;
+    flex-direction: column;
+    gap: clamp(8px, 1vw, 11px);
+    min-width: 0;
+  }
+  .status-card {
+    flex: 1;
+    padding: clamp(12px, 1.35vw, 17px) clamp(13px, 1.5vw, 19px);
+  }
+  .status-list {
+    list-style: none;
+    margin: 8px 0 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .status-list li {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    gap: 8px;
+    font-size: clamp(.74rem, .86vw, .86rem);
+    line-height: 1.42;
+    color: var(--ink-soft);
+  }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 58px;
+    padding: 3px 7px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    font-family: var(--mono);
+    font-size: .57rem;
+    font-weight: 700;
+    letter-spacing: .06em;
+    line-height: 1.25;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .badge--done { background: rgba(23, 100, 83, .13); border-color: rgba(23, 100, 83, .22); color: var(--green-deep); }
+  .badge--check { background: rgba(43, 123, 130, .13); border-color: rgba(43, 123, 130, .24); color: #1f5f66; }
+  .badge--live { background: var(--lime); border-color: rgba(19, 37, 43, .16); color: var(--ink); }
+  .badge--warn { background: rgba(240, 180, 90, .26); border-color: rgba(196, 123, 42, .28); color: #7a4a12; }
+  .badge--todo { background: rgba(19, 37, 43, .055); border-color: var(--line); color: var(--muted); }
+  .handoff {
+    padding: clamp(11px, 1.25vw, 15px) clamp(13px, 1.45vw, 18px);
+    border: 1px solid rgba(217, 242, 107, .3);
+    border-radius: 16px;
+    background: rgba(22, 42, 40, .94);
+    color: var(--on-dark);
+    box-shadow: 0 22px 44px -30px rgba(14, 27, 26, .85);
+  }
+  .handoff .label { color: var(--lime); }
+  .handoff-flow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px 6px;
+    margin: 7px 0 8px;
+  }
+  .h-node {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 8px;
+    border: 1px solid rgba(242, 241, 232, .16);
+    border-radius: 7px;
+    background: rgba(242, 241, 232, .06);
+    font-family: var(--mono);
+    font-size: clamp(.6rem, .72vw, .7rem);
+    font-weight: 600;
+    line-height: 1.3;
+    color: var(--on-dark);
+    white-space: nowrap;
+  }
+  .h-node--accent { background: var(--lime); border-color: var(--lime); color: var(--ink); }
+  .h-arrow {
+    font-family: var(--mono);
+    font-size: .8rem;
+    font-weight: 700;
+    color: var(--lime);
+  }
+  .file-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .handoff code {
+    padding: .12em .38em;
+    border-color: rgba(242, 241, 232, .12);
+    background: rgba(242, 241, 232, .075);
+    color: var(--lime);
+    font-size: clamp(.58rem, .68vw, .66rem);
+  }
+  .next-strip {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--line);
+    font-size: clamp(.72rem, .84vw, .82rem);
+    line-height: 1.35;
+    color: var(--muted);
+  }
+  .next-strip b { color: var(--ink); font-weight: 700; }
+  .next-label {
+    font-family: var(--mono);
+    font-size: .62rem;
+    font-weight: 700;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .next-arrow { color: var(--green-deep); font-weight: 700; }
+
+  /* ---------- Bottom navigation ---------- */
+  .controls {
+    position: relative;
+    z-index: 20;
+    height: 56px;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 16px;
+    padding: 0 22px;
+    border-top: 1px solid rgba(255, 255, 255, .06);
+    background: #0b1514;
+    color: #dbe7e1;
+  }
+  .controls-left {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 12px;
+    letter-spacing: .02em;
+    color: #84a09a;
+    white-space: nowrap;
+  }
+  .controls-left kbd {
+    display: inline-grid;
+    place-items: center;
+    min-width: 21px;
+    height: 21px;
+    padding: 0 5px;
+    border: 1px solid rgba(255, 255, 255, .14);
+    border-radius: 5px;
+    background: rgba(255, 255, 255, .04);
+    font-family: var(--mono);
+    font-size: 10px;
+    color: #b8cbc6;
+  }
+  .controls-left .sep { margin: 0 5px; color: #46615c; }
+  .controls-center { display: flex; align-items: center; gap: 11px; }
+  .ctrl {
+    display: inline-grid;
+    place-items: center;
+    width: 34px; height: 34px;
+    padding: 0;
+    border: 1px solid rgba(255, 255, 255, .16);
+    border-radius: 50%;
+    background: transparent;
+    color: #e3ede8;
+    cursor: pointer;
+    transition: border-color .2s ease, background .2s ease, color .2s ease, opacity .2s ease;
+  }
+  .ctrl svg { width: 16px; height: 16px; }
+  .ctrl:hover:not(:disabled) {
+    border-color: rgba(217, 242, 107, .65);
+    background: rgba(217, 242, 107, .1);
+    color: var(--lime);
+  }
+  .ctrl:disabled { opacity: .28; cursor: default; }
+  .counter {
+    min-width: 72px;
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: .08em;
+    text-align: center;
+    color: #7e9993;
+  }
+  .counter #current { color: var(--on-dark); font-weight: 700; }
+  .counter .slash { margin: 0 4px; color: #4c6661; }
+  .dots { display: flex; align-items: center; gap: 2px; }
+  .dot {
+    position: relative;
+    width: 18px; height: 28px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+    transition: width .25s ease;
+  }
+  .dot::before {
+    content: "";
+    position: absolute;
+    top: 50%; left: 50%;
+    width: 6px; height: 6px;
+    border-radius: 99px;
+    background: #526b66;
+    transform: translate(-50%, -50%);
+    transition: width .25s ease, background .25s ease;
+  }
+  .dot:hover::before { background: #9bb3ad; }
+  .dot.is-active { width: 28px; }
+  .dot.is-active::before { width: 22px; background: var(--lime); }
+  .controls-right { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+  .lang-link { text-decoration: none; }
+  .fs-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 34px;
+    padding: 0 12px;
+    border: 1px solid rgba(255, 255, 255, .16);
+    border-radius: 99px;
+    background: transparent;
+    color: #c5d6d1;
+    font-size: 12px;
+    letter-spacing: .02em;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: border-color .2s ease, background .2s ease, color .2s ease;
+  }
+  .fs-btn svg { width: 14px; height: 14px; }
+  .fs-btn:hover {
+    border-color: rgba(217, 242, 107, .65);
+    background: rgba(217, 242, 107, .1);
+    color: var(--lime);
+  }
+  .ctrl:focus-visible,
+  .fs-btn:focus-visible,
+  .dot:focus-visible {
+    outline: 2px solid var(--lime);
+    outline-offset: 2px;
+  }
+  .dot:focus-visible { outline-offset: -2px; border-radius: 6px; }
+  /* ---------- Responsive ---------- */
+  @media screen and (max-width: 1080px) {
+    .controls-left { visibility: hidden; }
+    .controls { grid-template-columns: 1fr auto 1fr; }
+  }
+  @media screen and (max-width: 900px) {
+    body { overflow: auto; }
+    .deck { height: calc(100dvh - 56px); }
+    .slide { overflow-y: auto; padding: 20px 18px 24px; }
+    .wrap { height: auto; min-height: 100%; }
+    .slide-body { justify-content: flex-start; padding-top: 14px; }
+    .slide-head { align-items: flex-start; }
+    .slide-tag { display: none; }
+    .title-grid,
+    .part-grid { grid-template-columns: 1fr; }
+    .title-grid { align-content: start; padding-top: 4px; }
+    .title-copy h1 { font-size: clamp(2.6rem, 13vw, 4.2rem); }
+    .title-foot { margin-top: 20px; }
+    .lineup { margin-top: 6px; }
+    h2 { margin-top: 8px; font-size: clamp(1.45rem, 6vw, 2rem); }
+    .handoff-flow { align-items: flex-start; }
+    .h-node { white-space: normal; }
+    .controls { padding: 0 10px; gap: 6px; grid-template-columns: auto 1fr auto; }
+    .controls-left { display: none; }
+    .controls-center { gap: 5px; justify-content: center; }
+    .dots { display: none; }
+    .counter { min-width: 56px; }
+    .fs-btn { width: 34px; padding: 0; justify-content: center; }
+    .fs-btn span { display: none; }
+    .lang-link { display: none; }
+  }
+  @media screen and (max-height: 620px) and (min-width: 901px) {
+    .slide { padding-top: 16px; padding-bottom: 12px; }
+    .slide--title { padding-top: 14px; padding-bottom: 10px; }
+    h2 { margin-top: 4px; margin-bottom: 9px; font-size: clamp(1.45rem, 2.25vw, 1.95rem); }
+    .title-copy h1 { margin-bottom: 10px; font-size: clamp(2.5rem, 4.7vw, 4.2rem); }
+    .eyebrow { margin-bottom: 8px; }
+    .lede { margin-bottom: 12px; font-size: clamp(.88rem, 1.05vw, 1rem); line-height: 1.45; }
+    .lineup { gap: 5px; padding: 10px 12px; }
+    .lineup-item { padding: 5px 8px; }
+    .lineup-foot { padding-top: 6px; }
+    .part-grid { gap: 10px 13px; }
+    .main-panel { gap: 5px; padding: 10px 13px; }
+    .points { gap: 5px; }
+    .point { grid-template-columns: 24px minmax(0, 1fr); gap: 8px; }
+    .point-num { width: 22px; height: 22px; font-size: .64rem; }
+    .point h3 { font-size: clamp(.8rem, .94vw, .9rem); }
+    .point p { font-size: clamp(.7rem, .82vw, .8rem); line-height: 1.36; }
+    .side-panel { gap: 7px; }
+    .status-card { padding: 9px 12px; }
+    .status-list { margin-top: 5px; gap: 4px; }
+    .status-list li { font-size: clamp(.68rem, .79vw, .78rem); line-height: 1.32; }
+    .badge { padding: 2px 6px; min-width: 52px; font-size: .54rem; }
+    .handoff { padding: 8px 11px; }
+    .handoff-flow { margin: 4px 0 6px; }
+    .h-node { padding: 3px 6px; font-size: clamp(.56rem, .66vw, .64rem); }
+    .handoff code { font-size: clamp(.54rem, .63vw, .62rem); }
+    .next-strip { margin-top: 4px; padding-top: 5px; font-size: clamp(.66rem, .78vw, .74rem); }
+    .controls { height: 48px; }
+    .deck { height: calc(100dvh - 48px); }
+  }
+  @media screen and (max-height: 520px) and (min-width: 901px) {
+    .slide { padding-top: 11px; padding-bottom: 9px; }
+    .slide--title { padding-top: 9px; padding-bottom: 8px; }
+    .lineup { gap: 4px; padding: 8px 10px; }
+    .lineup-item { padding: 4px 8px; }
+    .lineup-note { display: none; }
+    .lineup-hint { display: none; }
+    .title-copy h1 { font-size: clamp(2.2rem, 4.1vw, 3.5rem); margin-bottom: 8px; }
+    .title-foot { margin-top: 4px; padding-top: 6px; }
+    h2 { font-size: clamp(1.28rem, 1.95vw, 1.65rem); margin: 2px 0 6px; }
+    .point p { line-height: 1.27; }
+    .status-list li { line-height: 1.26; }
+    .next-strip { margin-top: 3px; padding-top: 4px; }
+  }
+
+  /* ---------- RTL / Persian overrides ---------- */
+  html[dir="rtl"] * { letter-spacing: normal !important; }
+  html[dir="rtl"] h1,
+  html[dir="rtl"] h2 { line-height: 1.32; }
+  html[dir="rtl"] .title-copy h1 { line-height: 1.14; }
+  html[dir="rtl"] h2 { margin-bottom: clamp(9px, 1.15vw, 14px); }
+  html[dir="rtl"] .lede { line-height: 1.75; }
+  html[dir="rtl"] .point h3 { line-height: 1.45; }
+  html[dir="rtl"] .point p,
+  html[dir="rtl"] .status-list li { line-height: 1.68; }
+  html[dir="rtl"] .lineup-note { line-height: 1.55; }
+  html[dir="rtl"] .lineup-name { line-height: 1.4; }
+  html[dir="rtl"] .title-foot { line-height: 1.5; }
+  html[dir="rtl"] .counter { direction: ltr; letter-spacing: .08em !important; }
+  html[dir="rtl"] .progress span { transform-origin: right center; }
+  html[dir="rtl"] code {
+    direction: ltr;
+    unicode-bidi: isolate;
+  }
+  html[dir="rtl"] .ltr,
+  html[dir="rtl"] bdi {
+    direction: ltr;
+    unicode-bidi: isolate;
+  }
+  html[dir="rtl"] .eyebrow,
+  html[dir="rtl"] .kicker,
+  html[dir="rtl"] .slide-tag,
+  html[dir="rtl"] .label,
+  html[dir="rtl"] .title-foot,
+  html[dir="rtl"] .lineup-hint,
+  html[dir="rtl"] .lineup-role,
+  html[dir="rtl"] .lineup-foot,
+  html[dir="rtl"] .badge,
+  html[dir="rtl"] .h-node,
+  html[dir="rtl"] .next-label,
+  html[dir="rtl"] .point-num { font-family: var(--sans); }
+  html[dir="rtl"] .lineup-go svg,
+  html[dir="rtl"] .ctrl svg { transform: scaleX(-1); }
+  html[dir="rtl"] .lineup-foot { font-size: clamp(.62rem, .72vw, .7rem); }
+  html[dir="rtl"] .badge {
+    min-width: 62px;
+    padding: 3px 8px;
+    font-size: .64rem;
+    font-weight: 700;
+  }
+  html[dir="rtl"] .h-node {
+    gap: .32em;
+    line-height: 1.4;
+  }
+  html[dir="rtl"] .handoff-flow { align-items: center; }
+  html[dir="rtl"] .file-chips {
+    direction: ltr;
+    justify-content: flex-end;
+  }
+  html[dir="rtl"] .h-arrow { font-family: var(--sans); }
+  html[dir="rtl"] .title-facts strong { line-height: 1.15; }
+  html[dir="rtl"] .part-slide .kicker-num,
+  html[dir="rtl"] .point-num { font-family: var(--sans); }
+  html[dir="rtl"] .point-num { font-size: .76rem; }
+
+  @media screen and (max-width: 900px) {
+    html[dir="rtl"] .title-copy h1 { font-size: clamp(2.35rem, 11.5vw, 3.8rem); }
+    html[dir="rtl"] h2 { font-size: clamp(1.35rem, 5.4vw, 1.85rem); }
+    html[dir="rtl"] .handoff-flow { align-items: flex-start; }
+    html[dir="rtl"] .h-node { white-space: normal; flex-wrap: wrap; }
+  }
+  @media screen and (max-height: 620px) and (min-width: 901px) {
+    html[dir="rtl"] h2 { font-size: clamp(1.35rem, 2.05vw, 1.8rem); margin-bottom: 8px; }
+    html[dir="rtl"] .point p,
+    html[dir="rtl"] .status-list li { line-height: 1.44; }
+    html[dir="rtl"] .h-node { padding: 3px 6px; font-size: clamp(.58rem, .68vw, .66rem); }
+    html[dir="rtl"] .title-copy h1 { font-size: clamp(2.25rem, 4.25vw, 3.8rem); }
+    html[dir="rtl"] .lineup { padding: 9px 11px; gap: 4px; }
+    html[dir="rtl"] .lineup-item { padding: 4px 8px; }
+  }
+  @media screen and (max-height: 520px) and (min-width: 901px) {
+    html[dir="rtl"] h2 { font-size: clamp(1.2rem, 1.8vw, 1.55rem); margin-bottom: 6px; }
+    html[dir="rtl"] .point p,
+    html[dir="rtl"] .status-list li { line-height: 1.34; }
+    html[dir="rtl"] .title-copy h1 { font-size: clamp(2rem, 3.7vw, 3.1rem); margin-bottom: 8px; }
+    html[dir="rtl"] .lineup-note { display: none; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      transition-duration: .001ms !important;
+      animation-duration: .001ms !important;
+    }
+    .reveal { opacity: 1; transform: none; }
+  }
+
+  /* ---------- Print (one 16:9 slide per page) ---------- */
+  @page { size: 13.333in 7.5in; margin: 0; }
+  @media print {
+    html, body {
+      width: auto;
+      height: auto;
+      overflow: visible;
+      background: #fff;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .progress, .controls { display: none !important; }
+    .deck { height: auto; overflow: visible; background: none; }
+    .slide {
+      position: relative;
+      inset: auto;
+      display: flex !important;
+      width: 13.333in;
+      height: 7.5in;
+      opacity: 1 !important;
+      visibility: visible !important;
+      pointer-events: auto !important;
+      transform: none !important;
+      overflow: hidden;
+      break-after: page;
+      page-break-after: always;
+    }
+    .slide:last-child { break-after: auto; page-break-after: auto; }
+    .reveal { opacity: 1 !important; transform: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="progress" aria-hidden="true"><span id="progressBar"></span></div>
+
+<main class="deck" id="deck">
+
+  <!-- 00 · Title / agenda -->
+  <section class="slide slide--dark slide--title is-active" id="title" data-title="چهار بخش، یک مسیر" aria-hidden="false">
+    <div class="title-grid">
+      <div class="title-copy">
+        <span class="eyebrow reveal">تله‌اپراتوری مجازی UR5 · مرور تیمی</span>
+        <h1 class="reveal" style="--d:70ms">چهار بخش.<br><span class="lime">یک مسیر واحد.</span></h1>
+        <p class="lede reveal" style="--d:140ms">یک وضعیت هدف به حرکت نرم ربات UR5 تبدیل می‌شود. هر کدام از ما یک بخش کوتاه را ارائه می‌دهد: چه کاری می‌کند، الان کجاست، و چه چیزی به نفر بعد می‌سپارد.</p>
+        <div class="title-facts reveal" style="--d:210ms">
+          <div><strong>۴</strong><span>ارائه‌دهنده</span></div>
+          <div><strong>۴</strong><span>بخش کوتاه</span></div>
+          <div><strong>۱</strong><span>مسیر مشترک</span></div>
+        </div>
+      </div>
+
+      <nav class="lineup reveal" style="--d:160ms" aria-label="چهار ارائه‌دهنده و بخش‌هایشان">
+        <div class="lineup-head">
+          <span class="label">چهار بخش امروز</span>
+          <span class="lineup-hint">برای رفتن کلیک کنید</span>
+        </div>
+
+        <a class="lineup-item" href="#part1" style="--role: #7fd6a8">
+          <span class="lineup-num">۰۱</span>
+          <span class="lineup-body">
+            <span class="lineup-role">شبیه‌ساز و سینماتیک مستقیم</span>
+            <span class="lineup-name">علیرضا سعادتمند</span>
+            <span class="lineup-note">مدل UR5 · زنجیرهٔ DH · ژاکوبین</span>
+          </span>
+          <span class="lineup-go" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 3 5 5-5 5"/></svg></span>
+        </a>
+
+        <a class="lineup-item" href="#part2" style="--role: #79cbd4">
+          <span class="lineup-num">۰۲</span>
+          <span class="lineup-body">
+            <span class="lineup-role">هستهٔ ریاضی و جهت‌گیری</span>
+            <span class="lineup-name">ابوالفضل شاکری</span>
+            <span class="lineup-note">کواترنیون واحد · تبدیل وضعیت‌ها</span>
+          </span>
+          <span class="lineup-go" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 3 5 5-5 5"/></svg></span>
+        </a>
+
+        <a class="lineup-item" href="#part3" style="--role: #f0a868">
+          <span class="lineup-num">۰۳</span>
+          <span class="lineup-body">
+            <span class="lineup-role">سینماتیک معکوس بلادرنگ</span>
+            <span class="lineup-name">آرش گندمکار</span>
+            <span class="lineup-note">وضعیت هدف ← زاویه‌های مفصل</span>
+          </span>
+          <span class="lineup-go" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 3 5 5-5 5"/></svg></span>
+        </a>
+
+        <a class="lineup-item" href="#part4" style="--role: #ef8e7a">
+          <span class="lineup-num">۰۴</span>
+          <span class="lineup-body">
+            <span class="lineup-role">رابط کاربری و یکپارچه‌سازی</span>
+            <span class="lineup-name">علی کاملی‌فر</span>
+            <span class="lineup-note">کنترل‌ها · حلقهٔ اجرا · بازخورد</span>
+          </span>
+          <span class="lineup-go" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 3 5 5-5 5"/></svg></span>
+        </a>
+
+        <div class="lineup-foot">
+          <span>وضعیت هدف</span><span>←</span><span>سینماتیک معکوس</span><span>←</span><span>کنترل‌کننده</span><span>←</span><span class="ltr">PyBullet UR5</span><span>←</span><span>بررسی FK</span>
+        </div>
+      </nav>
+    </div>
+    <footer class="title-foot">
+      <span>برای هر ارائه‌دهنده یک اسلاید کوتاه</span>
+      <span class="meta">۵ اسلاید · ۴ ارائه‌دهنده</span>
+    </footer>
+  </section>
+
+  <!-- 01 · Simulator & Forward Kinematics -->
+  <section class="slide slide--paper part-slide" id="part1" data-title="بخش ۱ · شبیه‌ساز و سینماتیک مستقیم" aria-hidden="true" style="--role: #2b7b5d">
+    <div class="wrap">
+      <header class="slide-head">
+        <span class="kicker"><span class="kicker-num">۰۱</span> شبیه‌ساز و سینماتیک مستقیم</span>
+        <span class="slide-tag">ارائه‌دهندهٔ ۱ از ۴ · علیرضا سعادتمند</span>
+      </header>
+      <div class="slide-body">
+        <h2 class="reveal">مدل دقیق ربات و <span class="hl">وضعیت قابل‌اعتماد</span>.</h2>
+        <div class="part-grid">
+          <section class="panel main-panel reveal" style="--d:60ms" aria-label="در این بخش چه می‌گذرد">
+            <span class="label">در این بخش چه می‌گذرد</span>
+            <ol class="points">
+              <li class="point">
+                <span class="point-num">۱</span>
+                <div>
+                  <h3>یک مدل مشترک UR5</h3>
+                  <p><span class="ltr">PyBullet</span> مدل <span class="ltr">URDF</span> را در پیکربندی خانگی بارگذاری می‌کند؛ هندسه، ترتیب مفصل‌ها و حدود از یک فایل تنظیمات مشترک می‌آیند.</p>
+                </div>
+              </li>
+              <li class="point">
+                <span class="point-num">۲</span>
+                <div>
+                  <h3>سینماتیک مستقیم با زنجیرهٔ DH</h3>
+                  <p>شش مفصل <span class="ltr">DH</span> به‌همراه آفست‌های ثابت پایه و ابزار، <code>T_base_tool</code> را به‌صورت موقعیت + کواترنیون واحد می‌دهند.</p>
+                </div>
+              </li>
+              <li class="point">
+                <span class="point-num">۳</span>
+                <div>
+                  <h3>ژاکوبین و حرکت نرم</h3>
+                  <p>ژاکوبین هندسی ۶×۶ ورودی سینماتیک معکوس است. کنترل‌کننده با محدودیت سرعت و شتاب حرکت می‌کند و در رد فرمان، آخرین هدف درست را نگه می‌دارد.</p>
+                </div>
+              </li>
+            </ol>
+          </section>
+          <aside class="side-panel">
+            <section class="panel status-card reveal" style="--d:110ms" aria-label="وضعیت فعلی">
+              <span class="label">وضعیت فعلی</span>
+              <ul class="status-list">
+                <li><span class="badge badge--done">انجام شد</span><span>اختلاف زندهٔ <span class="ltr">FK</span> با <span class="ltr">PyBullet</span>: <span class="ltr nowrap">0.000 mm</span> و <span class="ltr nowrap">0.00°</span>.</span></li>
+                <li><span class="badge badge--check">بررسی شد</span><span>پیکربندی خانگی <span class="ltr nowrap">(0.000, 0.191, 1.001) m</span>، رتبهٔ ژاکوبین ۳ (تکین)؛ وضعیت غیرخانگی آزمایش‌شده رتبهٔ ۶.</span></li>
+                <li><span class="badge badge--live">اجرا</span><span><code>python main.py</code> همین شبیه‌ساز را با پنل مفصل‌های <span class="ltr">WASD</span> باز می‌کند.</span></li>
+              </ul>
+            </section>
+            <section class="handoff reveal" style="--d:150ms" aria-label="چه چیزی تحویل می‌دهد">
+              <span class="label">چه چیزی تحویل می‌دهد</span>
+              <div class="handoff-flow">
+                <span class="h-node"><span class="ltr">q</span><span>· ۶ زاویهٔ مفصل</span></span>
+                <span class="h-arrow" aria-hidden="true">←</span>
+                <span class="h-node h-node--accent"><span>وضعیت +</span><span class="ltr">T_base_tool</span><span>+</span><span class="ltr">J(q)</span></span>
+              </div>
+              <div class="file-chips">
+                <code>simulation/</code><code>robotics/forward_kinematics/</code><code>config/robot_config.py</code>
+              </div>
+            </section>
+          </aside>
+        </div>
+      </div>
+      <footer class="next-strip">
+        <span class="next-label">بخش بعدی</span>
+        <span class="next-arrow" aria-hidden="true">←</span>
+        <span><b>ابوالفضل شاکری</b> · هستهٔ ریاضی و جهت‌گیری</span>
+      </footer>
+    </div>
+  </section>
+
+  <!-- 02 · Math Core & Orientation -->
+  <section class="slide slide--paper part-slide" id="part2" data-title="بخش ۲ · هستهٔ ریاضی و جهت‌گیری" aria-hidden="true" style="--role: #2b7780">
+    <div class="wrap">
+      <header class="slide-head">
+        <span class="kicker"><span class="kicker-num">۰۲</span> هستهٔ ریاضی و جهت‌گیری</span>
+        <span class="slide-tag">ارائه‌دهندهٔ ۲ از ۴ · ابوالفضل شاکری</span>
+      </header>
+      <div class="slide-body">
+        <h2 class="reveal">جهت‌گیری‌های معتبر، نرم و <span class="hl">بدون قفل گیمبال</span>.</h2>
+        <div class="part-grid">
+          <section class="panel main-panel reveal" style="--d:60ms" aria-label="در این بخش چه می‌گذرد">
+            <span class="label">در این بخش چه می‌گذرد</span>
+            <ol class="points">
+              <li class="point">
+                <span class="point-num">۱</span>
+                <div>
+                  <h3>کواترنیون واحد، اسکالر آخر</h3>
+                  <p>جهت‌گیری‌ها کواترنیون واحد <span class="ltr">(qx, qy, qz, qw)</span> هستند؛ ورودی صفر یا نامتناهی رد می‌شود و هر ترکیب دوباره نرمال می‌شود.</p>
+                </div>
+              </li>
+              <li class="point">
+                <span class="point-num">۲</span>
+                <div>
+                  <h3>گام‌های محور پایه انباشته می‌شوند</h3>
+                  <p>هر گام <span class="ltr">±5°</span> حول محور پایه از چپ در هدف ضرب می‌شود (ضرب همیلتون): <code>q ← normalize(q_inc · q)</code>.</p>
+                </div>
+              </li>
+              <li class="point">
+                <span class="point-num">۳</span>
+                <div>
+                  <h3>تبدیل‌ها + سنجهٔ خطا</h3>
+                  <p>تبدیل کواترنیون ↔ ماتریس چرخش، چرخش بردار و <code>rotation_distance</code> قرارداد وضعیت‌ها را یکسان نگه می‌دارند و خطای جهت‌گیری را می‌سنجند.</p>
+                </div>
+              </li>
+            </ol>
+          </section>
+          <aside class="side-panel">
+            <section class="panel status-card reveal" style="--d:110ms" aria-label="وضعیت فعلی">
+              <span class="label">وضعیت فعلی</span>
+              <ul class="status-list">
+                <li><span class="badge badge--done">انجام شد</span><span><code>robotics/quaternion.py</code>: نرمال‌سازی، ضرب همیلتون، وارون، محور-زاویه، تبدیل‌های ماتریسی و فاصله.</span></li>
+                <li><span class="badge badge--check">در استفاده</span><span>بازخورد شبیه‌ساز از آن برای محورهای ابزار و خطای جهت‌گیری استفاده می‌کند.</span></li>
+                <li><span class="badge badge--todo">باقی‌مانده</span><span><code>robotics/transformations.py</code> برای کمک‌تابع‌های <span class="ltr">SE(3)</span> و وضعیت هنوز خالی است.</span></li>
+              </ul>
+            </section>
+            <section class="handoff reveal" style="--d:150ms" aria-label="چه چیزی تحویل می‌دهد">
+              <span class="label">چه چیزی تحویل می‌دهد</span>
+              <div class="handoff-flow">
+                <span class="h-node"><span class="ltr">q</span><span>هدف + گام محوری</span></span>
+                <span class="h-arrow" aria-hidden="true">←</span>
+                <span class="h-node h-node--accent"><span class="ltr">q</span><span>واحد جدید + خطا</span></span>
+              </div>
+              <div class="file-chips">
+                <code>robotics/quaternion.py</code><code>robotics/transformations.py</code><code>teleop_contract.py</code>
+              </div>
+            </section>
+          </aside>
+        </div>
+      </div>
+      <footer class="next-strip">
+        <span class="next-label">بخش بعدی</span>
+        <span class="next-arrow" aria-hidden="true">←</span>
+        <span><b>آرش گندمکار</b> · سینماتیک معکوس بلادرنگ</span>
+      </footer>
+    </div>
+  </section>
+
+  <!-- 03 · Real-Time Inverse Kinematics -->
+  <section class="slide slide--paper part-slide" id="part3" data-title="بخش ۳ · سینماتیک معکوس بلادرنگ" aria-hidden="true" style="--role: #b4621f">
+    <div class="wrap">
+      <header class="slide-head">
+        <span class="kicker"><span class="kicker-num">۰۳</span> سینماتیک معکوس بلادرنگ</span>
+        <span class="slide-tag">ارائه‌دهندهٔ ۳ از ۴ · آرش گندمکار</span>
+      </header>
+      <div class="slide-body">
+        <h2 class="reveal">وضعیت هدف به زاویه‌های مفصل تبدیل می‌شود — <span class="hl">یا یک «نه» ایمن</span>.</h2>
+        <div class="part-grid">
+          <section class="panel main-panel reveal" style="--d:60ms" aria-label="در این بخش چه می‌گذرد">
+            <span class="label">در این بخش چه می‌گذرد</span>
+            <ol class="points">
+              <li class="point">
+                <span class="point-num">۱</span>
+                <div>
+                  <h3>حل با مقدار اولیه</h3>
+                  <p>ورودی: <code>Pose</code> هدف + زاویه‌های جاری مفصل به‌عنوان مقدار اولیه. خروجی: شش زاویهٔ مفصل یا شکست مشخص.</p>
+                </div>
+              </li>
+              <li class="point">
+                <span class="point-num">۲</span>
+                <div>
+                  <h3>سینماتیک مستقیم + ژاکوبین</h3>
+                  <p>خطای موقعیت و جهت‌گیری با هم کم می‌شوند؛ تعداد تکرارها محدود است و حدود مفصل‌های UR5 اعمال می‌شوند.</p>
+                </div>
+              </li>
+              <li class="point">
+                <span class="point-num">۳</span>
+                <div>
+                  <h3>مسیر شکست ایمن</h3>
+                  <p>پیکربندی خانگی تکین است (رتبهٔ ۳). اهداف خارج از دسترس یا اتمام تکرارها شکست برمی‌گردانند تا آخرین هدف پذیرفته‌شده فعال بماند.</p>
+                </div>
+              </li>
+            </ol>
+          </section>
+          <aside class="side-panel">
+            <section class="panel status-card reveal" style="--d:110ms" aria-label="وضعیت فعلی">
+              <span class="label">وضعیت فعلی</span>
+              <ul class="status-list">
+                <li><span class="badge badge--check">آماده</span><span>رابط: <code>KinematicsInterface.inverse(target, current_joints)</code>.</span></li>
+                <li><span class="badge badge--check">آماده</span><span>قلاب‌های کنترل‌کننده: <code>apply_ik_result()</code>، <code>reject()</code>، <code>last_error</code>.</span></li>
+                <li><span class="badge badge--todo">در انتظار ساخت</span><span><code>robotics/inverse_kinematics.py</code> هنوز خالی است — ماژول بعدی همین است.</span></li>
+              </ul>
+            </section>
+            <section class="handoff reveal" style="--d:150ms" aria-label="چه چیزی تحویل می‌دهد">
+              <span class="label">چه چیزی تحویل می‌دهد</span>
+              <div class="handoff-flow">
+                <span class="h-node"><span>وضعیت هدف + <span class="ltr">q</span> اولیه</span></span>
+                <span class="h-arrow" aria-hidden="true">←</span>
+                <span class="h-node h-node--accent"><span>۶ زاویه یا شکست</span></span>
+              </div>
+              <div class="file-chips">
+                <code>robotics/inverse_kinematics.py</code><code>robotics/forward_kinematics/</code>
+              </div>
+            </section>
+          </aside>
+        </div>
+      </div>
+      <footer class="next-strip">
+        <span class="next-label">بخش بعدی</span>
+        <span class="next-arrow" aria-hidden="true">←</span>
+        <span><b>علی کاملی‌فر</b> · رابط کاربری و یکپارچه‌سازی</span>
+      </footer>
+    </div>
+  </section>
+
+  <!-- 04 · UI & System Integration -->
+  <section class="slide slide--paper part-slide" id="part4" data-title="بخش ۴ · رابط کاربری و یکپارچه‌سازی" aria-hidden="true" style="--role: #a6452f">
+    <div class="wrap">
+      <header class="slide-head">
+        <span class="kicker"><span class="kicker-num">۰۴</span> رابط کاربری و یکپارچه‌سازی</span>
+        <span class="slide-tag">ارائه‌دهندهٔ ۴ از ۴ · علی کاملی‌فر</span>
+      </header>
+      <div class="slide-body">
+        <h2 class="reveal">یک پنجره: هدف را تنظیم کن و <span class="hl">حرکت ربات را ببین</span>.</h2>
+        <div class="part-grid">
+          <section class="panel main-panel reveal" style="--d:60ms" aria-label="در این بخش چه می‌گذرد">
+            <span class="label">در این بخش چه می‌گذرد</span>
+            <ol class="points">
+              <li class="point">
+                <span class="point-num">۱</span>
+                <div>
+                  <h3>کنترل‌های هدف</h3>
+                  <p>لغزنده‌های <span class="ltr">X/Y/Z</span>، دکمه‌های چرخش <span class="ltr">±5°</span> حول محورهای پایه، بازنشانی، و نمایش زندهٔ موقعیت + کواترنیون.</p>
+                </div>
+              </li>
+              <li class="point">
+                <span class="point-num">۲</span>
+                <div>
+                  <h3>حلقهٔ یکپارچه‌سازی</h3>
+                  <p><code>create_integrated_window()</code> آخرین هدف + مفصل‌های جاری را به سینماتیک معکوس می‌فرستد؛ زاویه‌های پذیرفته‌شده شبیه‌ساز را حرکت می‌دهند و در شکست، فرمان قبلی می‌ماند.</p>
+                </div>
+              </li>
+              <li class="point">
+                <span class="point-num">۳</span>
+                <div>
+                  <h3>نمای ربات + بازخورد</h3>
+                  <p><span class="ltr">PyBullet</span> در <span class="ltr">Tkinter</span> تعبیه شده (<span class="ltr">OpenGL</span> بومی یا جایگزین <span class="ltr">EGL</span>) و بازخورد زندهٔ <span class="ltr">FK</span> در برابر <span class="ltr">PyBullet</span> در نوار کناری است.</p>
+                </div>
+              </li>
+            </ol>
+          </section>
+          <aside class="side-panel">
+            <section class="panel status-card reveal" style="--d:110ms" aria-label="وضعیت فعلی">
+              <span class="label">وضعیت فعلی</span>
+              <ul class="status-list">
+                <li><span class="badge badge--live">اجرا</span><span><code>python main.py</code> شبیه‌ساز را با پنل مفصل‌های <span class="ltr">WASD</span> و بازخورد زندهٔ <span class="ltr">FK</span> باز می‌کند.</span></li>
+                <li><span class="badge badge--check">اسکلت آماده</span><span><code>gui/main_window.py</code> کنترل‌های هدف، برچسب وضعیت و حلقهٔ یکپارچه را دارد.</span></li>
+                <li><span class="badge badge--todo">اتصال باقی‌مانده</span><span><code>main.py</code> را به پنجرهٔ یکپارچه وصل کنید و ریاضی جهت‌گیری + سینماتیک معکوس را متصل کنید.</span></li>
+              </ul>
+            </section>
+            <section class="handoff reveal" style="--d:150ms" aria-label="مسیر سرتاسری">
+              <span class="label">مسیر سرتاسری</span>
+              <div class="handoff-flow">
+                <span class="h-node"><span>هدف <span class="ltr">GUI</span></span></span>
+                <span class="h-arrow" aria-hidden="true">←</span>
+                <span class="h-node">سینماتیک معکوس</span>
+                <span class="h-arrow" aria-hidden="true">←</span>
+                <span class="h-node">کنترل‌کننده</span>
+                <span class="h-arrow" aria-hidden="true">←</span>
+                <span class="h-node">PyBullet</span>
+                <span class="h-arrow" aria-hidden="true">←</span>
+                <span class="h-node h-node--accent">بررسی FK</span>
+              </div>
+              <div class="file-chips">
+                <code>gui/</code><code>main.py</code><code>teleop_contract.py</code>
+              </div>
+            </section>
+          </aside>
+        </div>
+      </div>
+      <footer class="next-strip">
+        <span class="next-label">پایان مسیر</span>
+        <span class="next-arrow" aria-hidden="true">←</span>
+        <span><b>پرسش‌ها و نمایش زنده</b></span>
+      </footer>
+    </div>
+  </section>
+
+</main>
+
+<nav class="controls" aria-label="کنترل‌های ارائه">
+  <div class="controls-left" aria-hidden="true">
+    <kbd>→</kbd><kbd>←</kbd> جابه‌جایی <span class="sep">·</span> <kbd>F</kbd> تمام‌صفحه
+  </div>
+  <div class="controls-center">
+    <button class="ctrl" id="prev" type="button" aria-label="اسلاید قبلی" disabled>
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg>
+    </button>
+    <span class="counter" aria-hidden="true"><span id="current">۰۱</span><span class="slash">/</span><span id="total">۰۵</span></span>
+    <div class="dots" id="dots" role="group" aria-label="رفتن به اسلاید"></div>
+    <button class="ctrl" id="next" type="button" aria-label="اسلاید بعدی">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg>
+    </button>
+  </div>
+  <div class="controls-right">
+    <a class="fs-btn lang-link" href="project-presentation.html" hreflang="en" lang="en" dir="ltr" aria-label="English version">English</a>
+    <button class="fs-btn" id="fullscreen" type="button" aria-label="ورود به تمام‌صفحه">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2H2v4M10 2h4v4M6 14H2v-4M10 14h4v-4"/></svg>
+      <span id="fsLabel">تمام‌صفحه</span>
+    </button>
+  </div>
+</nav>
+
+<div class="sr-only" id="liveRegion" aria-live="polite" aria-atomic="true"></div>
+
+<script>
+(() => {
+  "use strict";
+
+  const slides = Array.from(document.querySelectorAll(".slide"));
+  const deck = document.getElementById("deck");
+  const dotsWrap = document.getElementById("dots");
+  const prevBtn = document.getElementById("prev");
+  const nextBtn = document.getElementById("next");
+  const currentEl = document.getElementById("current");
+  const totalEl = document.getElementById("total");
+  const progressBar = document.getElementById("progressBar");
+  const fsBtn = document.getElementById("fullscreen");
+  const fsLabel = document.getElementById("fsLabel");
+  const liveRegion = document.getElementById("liveRegion");
+  const faDigits = "۰۱۲۳۴۵۶۷۸۹";
+  const toFa = (value) => String(value).replace(/\d/g, (digit) => faDigits[Number(digit)]);
+  const pad = (value) => toFa(String(value).padStart(2, "0"));
+  let index = 0;
+
+  totalEl.textContent = pad(slides.length);
+
+  slides.forEach((slide, i) => {
+    slide.setAttribute("role", "group");
+    slide.setAttribute("aria-roledescription", "اسلاید");
+    slide.setAttribute("aria-label", `اسلاید ${toFa(i + 1)} از ${toFa(slides.length)}: ${slide.dataset.title || "اسلاید"}`);
+
+    const dot = document.createElement("button");
+    dot.type = "button";
+    dot.className = "dot";
+    dot.setAttribute("aria-label", `رفتن به اسلاید ${toFa(i + 1)}: ${slide.dataset.title || "اسلاید"}`);
+    dot.title = `${toFa(i + 1)}. ${slide.dataset.title || "اسلاید"}`;
+    dot.addEventListener("click", () => go(i));
+    dotsWrap.appendChild(dot);
+  });
+
+  const dots = Array.from(dotsWrap.children);
+
+  function indexFromHash() {
+    const id = decodeURIComponent(location.hash.slice(1));
+    const found = slides.findIndex((slide) => slide.id === id);
+    return found >= 0 ? found : 0;
+  }
+
+  function go(target, options = {}) {
+    const next = Math.max(0, Math.min(slides.length - 1, target));
+    index = next;
+
+    slides.forEach((slide, i) => {
+      const active = i === index;
+      slide.classList.toggle("is-active", active);
+      slide.setAttribute("aria-hidden", String(!active));
+    });
+
+    dots.forEach((dot, i) => {
+      const active = i === index;
+      dot.classList.toggle("is-active", active);
+      if (active) dot.setAttribute("aria-current", "step");
+      else dot.removeAttribute("aria-current");
+    });
+
+    currentEl.textContent = pad(index + 1);
+    progressBar.style.transform = `scaleX(${(index + 1) / slides.length})`;
+    prevBtn.disabled = index === 0;
+    nextBtn.disabled = index === slides.length - 1;
+
+    if (options.hash !== false) {
+      history.replaceState(null, "", `#${slides[index].id}`);
+    }
+    document.title = index === 0
+      ? "مرور پروژه · تله‌اپراتوری مجازی UR5"
+      : `${slides[index].dataset.title} · مرور پروژه`;
+
+    if (options.announce !== false) {
+      liveRegion.textContent = `اسلاید ${toFa(index + 1)} از ${toFa(slides.length)}: ${slides[index].dataset.title}`;
+    }
+  }
+
+  async function toggleFullscreen() {
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else if (document.documentElement.requestFullscreen) {
+        await document.documentElement.requestFullscreen();
+      }
+    } catch (error) {
+      /* Fullscreen can be blocked by browser policy; navigation still works. */
+    }
+  }
+
+  function syncFullscreenLabel() {
+    const active = Boolean(document.fullscreenElement);
+    fsLabel.textContent = active ? "خروج از تمام‌صفحه" : "تمام‌صفحه";
+    fsBtn.setAttribute("aria-label", active ? "خروج از تمام‌صفحه" : "ورود به تمام‌صفحه");
+  }
+
+  prevBtn.addEventListener("click", () => go(index - 1));
+  nextBtn.addEventListener("click", () => go(index + 1));
+  fsBtn.addEventListener("click", toggleFullscreen);
+  document.addEventListener("fullscreenchange", syncFullscreenLabel);
+
+  window.addEventListener("keydown", (event) => {
+    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+
+    const target = event.target;
+    const tag = target && target.tagName;
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (target && target.isContentEditable)) return;
+
+    const onControl = target && target.closest && target.closest("button, a");
+    if (onControl && (event.key === " " || event.key === "Enter")) return;
+
+    if (event.code === "KeyF" || event.key === "f" || event.key === "F") {
+      event.preventDefault();
+      toggleFullscreen();
+      return;
+    }
+
+    switch (event.key) {
+      case "ArrowLeft":
+      case "PageDown":
+      case " ":
+        event.preventDefault();
+        go(index + 1);
+        break;
+      case "ArrowRight":
+      case "PageUp":
+        event.preventDefault();
+        go(index - 1);
+        break;
+      case "Home":
+        event.preventDefault();
+        go(0);
+        break;
+      case "End":
+        event.preventDefault();
+        go(slides.length - 1);
+        break;
+      default:
+        break;
+    }
+  });
+
+  let touchStart = null;
+  deck.addEventListener("touchstart", (event) => {
+    if (event.touches.length !== 1) return;
+    const touch = event.touches[0];
+    touchStart = { x: touch.clientX, y: touch.clientY };
+  }, { passive: true });
+
+  deck.addEventListener("touchend", (event) => {
+    if (!touchStart) return;
+    const touch = event.changedTouches[0];
+    const dx = touch.clientX - touchStart.x;
+    const dy = touch.clientY - touchStart.y;
+    touchStart = null;
+    if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.6) {
+      go(index + (dx < 0 ? 1 : -1));
+    }
+  }, { passive: true });
+
+  window.addEventListener("hashchange", () => go(indexFromHash(), { hash: false }));
+
+  go(indexFromHash(), { hash: false, announce: false });
+  document.documentElement.dataset.ready = "true";
+})();
+</script>
+</body>
+</html>

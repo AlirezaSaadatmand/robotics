@@ -44,6 +44,17 @@ formulas, numerical examples, and formula-to-code map) is in
 generating a PDF (`Ctrl+P` → Save as PDF) is in
 [FORWARD_KINEMATICS.html](FORWARD_KINEMATICS.html).
 
+For a quick team walkthrough, open [forward-kinematics-presentation.html](forward-kinematics-presentation.html)
+(English) or [forward-kinematics-presentation-fa.html](forward-kinematics-presentation-fa.html) (فارسی)
+in a browser: use the arrow keys (or Space) to move, `F` for full screen, and print to PDF for
+eight 16:9 slides covering the chain, a home-pose example, and how each project role uses FK.
+
+For the short four-person project presentation, open
+[project-presentation.html](project-presentation.html) (English) or
+[project-presentation-fa.html](project-presentation-fa.html) (فارسی). It has five 16:9
+slides: a title/agenda slide and one compact slide per presenter covering the simulator and
+forward kinematics, math core and orientation, inverse kinematics, and UI integration.
+
 ## Planned teleoperation controls
 
 - Adjust the target X, Y, and Z position with sliders or keyboard shortcuts.
@@ -69,6 +80,10 @@ The inverse kinematics solver should handle invalid or unreachable target poses 
 ├── project.md
 ├── FORWARD_KINEMATICS.md         UR5 FK mathematics, examples, and code map (Persian)
 ├── FORWARD_KINEMATICS.html       Print-ready Persian HTML for PDF export
+├── forward-kinematics-presentation.html      Short FK slide deck (English, HTML)
+├── forward-kinematics-presentation-fa.html   Short FK slide deck (Persian, HTML)
+├── project-presentation.html                 Four-person team deck (English, HTML)
+├── project-presentation-fa.html              Four-person team deck (Persian, HTML)
 ├── requirements.txt
 ├── main.py                       Application entry point
 ├── config/

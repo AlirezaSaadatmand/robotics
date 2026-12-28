@@ -1,0 +1,1401 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<link rel="alternate" hreflang="fa" href="project-presentation-fa.html">
+<title>Project Walkthrough · UR5 Virtual Teleoperation</title>
+<meta name="description" content="A short four-person walkthrough of the UR5 virtual teleoperation project: simulator and forward kinematics, orientation math, inverse kinematics, and UI integration.">
+<style>
+  :root {
+    --ink: #13252b;
+    --ink-soft: #33494d;
+    --muted: #5d7271;
+    --paper: #f5f2e8;
+    --card: #fdfbf6;
+    --line: rgba(19, 37, 43, .14);
+    --line-strong: rgba(19, 37, 43, .26);
+    --lime: #d9f26b;
+    --green: #176453;
+    --green-deep: #0e5043;
+    --teal: #2b7b82;
+    --orange: #dc7a43;
+    --amber: #f0b45a;
+    --dark: #0e1b1a;
+    --dark-2: #162a28;
+    --on-dark: #f2f1e8;
+    --on-dark-muted: #a3b9b4;
+    --sans: "Avenir Next", "Segoe UI", "Helvetica Neue", "Liberation Sans", Arial, sans-serif;
+    --mono: "SFMono-Regular", "Cascadia Code", "JetBrains Mono", "DejaVu Sans Mono", Consolas, monospace;
+    --shadow: 0 18px 38px -32px rgba(14, 27, 26, .5);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    overflow: hidden;
+    background: #0b1514;
+    color: var(--ink);
+    font-family: var(--sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  button { font: inherit; }
+  sub { font-size: .68em; line-height: 0; }
+  code {
+    font-family: var(--mono);
+    font-size: .86em;
+    padding: .08em .34em;
+    border: 1px solid rgba(19, 37, 43, .08);
+    border-radius: 5px;
+    background: rgba(19, 37, 43, .065);
+    color: var(--green-deep);
+    white-space: nowrap;
+  }
+  .nowrap { white-space: nowrap; }
+  .ltr { direction: ltr; unicode-bidi: isolate; }
+  .sr-only {
+    position: absolute;
+    width: 1px; height: 1px;
+    padding: 0; margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  /* ---------- Deck shell ---------- */
+  .progress {
+    position: fixed;
+    inset: 0 0 auto 0;
+    height: 3px;
+    z-index: 50;
+    background: rgba(255, 255, 255, .06);
+    pointer-events: none;
+  }
+  .progress span {
+    display: block;
+    height: 100%;
+    background: var(--lime);
+    transform-origin: left center;
+    transform: scaleX(.2);
+    transition: transform .4s cubic-bezier(.2, .8, .2, 1);
+  }
+  .deck {
+    position: relative;
+    height: calc(100dvh - 56px);
+    overflow: hidden;
+    background: var(--dark);
+  }
+  .slide {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    padding: clamp(20px, 2.8vw, 36px) clamp(24px, 5vw, 80px) clamp(14px, 1.8vw, 22px);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    overflow: hidden;
+    transform: translateY(10px) scale(.995);
+    transition: opacity .35s ease, transform .45s cubic-bezier(.2, .8, .2, 1), visibility .35s;
+  }
+  .slide.is-active {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: none;
+    z-index: 1;
+  }
+  .slide--paper {
+    background:
+      radial-gradient(900px 520px at 100% -12%, rgba(217, 242, 107, .32), transparent 62%),
+      linear-gradient(140deg, #f8f5ec 0%, #f0ecdf 100%);
+    color: var(--ink);
+  }
+  .slide--paper::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image: radial-gradient(rgba(19, 37, 43, .17) 1px, transparent 1.3px);
+    background-size: 26px 26px;
+    -webkit-mask-image: linear-gradient(115deg, transparent 38%, #000 100%);
+    mask-image: linear-gradient(115deg, transparent 38%, #000 100%);
+    opacity: .55;
+    pointer-events: none;
+  }
+  .slide--dark {
+    background:
+      radial-gradient(900px 560px at 84% 12%, rgba(217, 242, 107, .13), transparent 60%),
+      radial-gradient(720px 600px at 0% 100%, rgba(43, 123, 130, .24), transparent 62%),
+      var(--dark);
+    color: var(--on-dark);
+  }
+  .slide--dark::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image: radial-gradient(rgba(242, 241, 232, .16) 1px, transparent 1.3px);
+    background-size: 28px 28px;
+    -webkit-mask-image: radial-gradient(circle at 74% 48%, #000, transparent 68%);
+    mask-image: radial-gradient(circle at 74% 48%, #000, transparent 70%);
+    pointer-events: none;
+  }
+  .wrap {
+    position: relative;
+    z-index: 1;
+    width: min(1240px, 100%);
+    height: 100%;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+  }
+  .slide-body {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+
+  /* ---------- Reveal animation ---------- */
+  .reveal {
+    opacity: 0;
+    transform: translateY(14px);
+    transition: opacity .5s ease, transform .55s cubic-bezier(.2, .8, .2, 1);
+    transition-delay: 0s;
+  }
+  .slide.is-active .reveal {
+    opacity: 1;
+    transform: none;
+    transition-delay: var(--d, 0ms);
+  }
+
+  /* ---------- Shared slide typography ---------- */
+  .slide-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-height: 24px;
+    flex: none;
+  }
+  .slide--dark code {
+    border-color: rgba(242, 241, 232, .1);
+    background: rgba(242, 241, 232, .075);
+    color: var(--lime);
+  }
+  .kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    font-family: var(--mono);
+    font-size: clamp(.66rem, .8vw, .78rem);
+    font-weight: 600;
+    letter-spacing: .11em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    white-space: nowrap;
+  }
+  .kicker-num {
+    display: inline-grid;
+    place-items: center;
+    min-width: 25px;
+    height: 21px;
+    padding: 0 6px;
+    border-radius: 6px;
+    background: var(--ink);
+    color: var(--lime);
+    font-size: .68rem;
+    letter-spacing: .04em;
+  }
+  .slide-tag {
+    font-family: var(--mono);
+    font-size: clamp(.62rem, .74vw, .72rem);
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .slide--dark .kicker { color: var(--on-dark-muted); }
+  .slide--dark .kicker-num { background: var(--lime); color: var(--ink); }
+  .slide--dark .slide-tag { color: #7f9893; }
+
+  h2 {
+    margin: clamp(6px, .9vw, 12px) 0 clamp(10px, 1.3vw, 16px);
+    max-width: 1100px;
+    font-size: clamp(1.55rem, 2.55vw, 2.3rem);
+    line-height: 1.1;
+    font-weight: 800;
+    letter-spacing: -.035em;
+    color: var(--ink);
+  }
+  .hl {
+    padding: 0 .06em;
+    color: var(--green-deep);
+    background: linear-gradient(180deg, transparent 63%, rgba(217, 242, 107, .96) 63%, rgba(217, 242, 107, .96) 93%, transparent 93%);
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+  .slide--dark h2 { color: var(--on-dark); }
+  .slide--dark .hl { color: var(--lime); background: none; padding: 0; }
+  .label {
+    display: block;
+    font-family: var(--mono);
+    font-size: clamp(.62rem, .72vw, .7rem);
+    font-weight: 600;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .panel {
+    background: rgba(253, 251, 246, .86);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    box-shadow: var(--shadow);
+  }
+
+  /* ---------- Title slide ---------- */
+  .slide--title {
+    padding: clamp(20px, 2.8vw, 36px) clamp(24px, 5vw, 80px) clamp(12px, 1.6vw, 20px);
+  }
+  .title-grid {
+    position: relative;
+    z-index: 1;
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    max-width: 1240px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: 1.04fr .96fr;
+    align-items: center;
+    gap: clamp(18px, 2.8vw, 44px);
+  }
+  .eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: clamp(10px, 1.4vw, 18px);
+    font-family: var(--mono);
+    font-size: clamp(.64rem, .78vw, .76rem);
+    font-weight: 600;
+    letter-spacing: .11em;
+    text-transform: uppercase;
+    color: var(--lime);
+  }
+  .eyebrow::before {
+    content: "";
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--lime);
+    box-shadow: 0 0 0 4px rgba(217, 242, 107, .15);
+  }
+  .title-copy h1 {
+    margin: 0 0 clamp(12px, 1.6vw, 20px);
+    font-size: clamp(2.9rem, 5.4vw, 5rem);
+    line-height: .96;
+    font-weight: 800;
+    letter-spacing: -.055em;
+    color: var(--on-dark);
+  }
+  .title-copy h1 .lime { color: var(--lime); }
+  .lede {
+    max-width: 560px;
+    margin: 0 0 clamp(16px, 2vw, 26px);
+    font-size: clamp(.96rem, 1.22vw, 1.14rem);
+    line-height: 1.55;
+    color: var(--on-dark-muted);
+  }
+  .title-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: clamp(12px, 1.6vw, 24px);
+  }
+  .title-facts div {
+    display: flex;
+    align-items: baseline;
+    gap: 9px;
+    padding-inline-end: clamp(12px, 1.6vw, 24px);
+    border-inline-end: 1px solid rgba(242, 241, 232, .15);
+  }
+  .title-facts div:last-child { border-inline-end: 0; padding-inline-end: 0; }
+  .title-facts strong {
+    font-family: var(--mono);
+    font-size: clamp(1.45rem, 2.2vw, 2rem);
+    line-height: 1;
+    letter-spacing: -.04em;
+    color: var(--lime);
+  }
+  .title-facts span {
+    font-size: clamp(.76rem, .88vw, .88rem);
+    color: var(--on-dark-muted);
+  }
+  .title-foot {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    width: 100%;
+    max-width: 1240px;
+    margin: clamp(8px, 1.1vw, 14px) auto 0;
+    padding-top: 9px;
+    border-top: 1px solid rgba(242, 241, 232, .1);
+    font-family: var(--mono);
+    font-size: clamp(.62rem, .74vw, .72rem);
+    letter-spacing: .04em;
+    color: #7f9893;
+  }
+  .title-foot .meta { color: var(--lime); }
+
+  /* Presenter lineup on the title slide */
+  .lineup {
+    display: flex;
+    flex-direction: column;
+    gap: clamp(7px, .85vw, 10px);
+    padding: clamp(12px, 1.5vw, 19px);
+    border: 1px solid rgba(217, 242, 107, .24);
+    border-radius: 20px;
+    background: rgba(22, 42, 40, .82);
+    box-shadow: 0 30px 70px -35px rgba(0, 0, 0, .8);
+  }
+  .lineup-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .lineup-head .label { color: var(--lime); }
+  .lineup-hint {
+    font-family: var(--mono);
+    font-size: .62rem;
+    letter-spacing: .05em;
+    color: #7f9893;
+  }
+  .lineup-item {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+    padding: clamp(6px, .72vw, 9px) clamp(8px, .9vw, 11px);
+    border: 1px solid rgba(242, 241, 232, .09);
+    border-inline-start: 3px solid var(--role);
+    border-radius: 11px;
+    background: rgba(242, 241, 232, .045);
+    color: inherit;
+    text-decoration: none;
+    transition: border-color .2s ease, background .2s ease;
+  }
+  .lineup-item:hover,
+  .lineup-item:focus-visible {
+    border-color: rgba(217, 242, 107, .5);
+    border-inline-start-color: var(--role);
+    background: rgba(217, 242, 107, .075);
+    outline: none;
+  }
+  .lineup-num {
+    font-family: var(--mono);
+    font-size: .72rem;
+    font-weight: 700;
+    color: var(--role);
+  }
+  .lineup-body { min-width: 0; }
+  .lineup-role {
+    display: block;
+    font-family: var(--mono);
+    font-size: .6rem;
+    font-weight: 600;
+    letter-spacing: .07em;
+    text-transform: uppercase;
+    color: var(--role);
+  }
+  .lineup-name {
+    display: block;
+    margin-top: 1px;
+    font-size: clamp(.84rem, .98vw, .96rem);
+    font-weight: 700;
+    line-height: 1.25;
+    color: var(--on-dark);
+  }
+  .lineup-note {
+    display: block;
+    margin-top: 1px;
+    font-size: clamp(.68rem, .78vw, .76rem);
+    line-height: 1.35;
+    color: var(--on-dark-muted);
+  }
+  .lineup-go { display: inline-grid; place-items: center; color: #7f9893; }
+  .lineup-go svg { width: 14px; height: 14px; }
+  .lineup-item:hover .lineup-go { color: var(--lime); }
+  .lineup-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px 6px;
+    margin-top: 2px;
+    padding-top: 8px;
+    border-top: 1px solid rgba(242, 241, 232, .1);
+    font-family: var(--mono);
+    font-size: clamp(.58rem, .68vw, .66rem);
+    line-height: 1.4;
+    color: #7f9893;
+  }
+  .lineup-foot b { color: var(--lime); font-weight: 600; }
+
+  /* ---------- Part slides ---------- */
+  .part-slide .kicker-num { background: var(--role); color: #fff; }
+  .part-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.16fr) minmax(0, .84fr);
+    gap: clamp(12px, 1.55vw, 20px);
+    align-items: stretch;
+  }
+  .main-panel {
+    display: flex;
+    flex-direction: column;
+    gap: clamp(7px, .85vw, 10px);
+    padding: clamp(13px, 1.45vw, 19px) clamp(15px, 1.65vw, 22px);
+  }
+  .points {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: clamp(7px, .9vw, 11px);
+  }
+  .point {
+    display: grid;
+    grid-template-columns: 27px minmax(0, 1fr);
+    align-items: start;
+    gap: 10px;
+  }
+  .point-num {
+    display: inline-grid;
+    place-items: center;
+    width: 25px; height: 25px;
+    border-radius: 8px;
+    background: var(--role);
+    color: #fff;
+    font-family: var(--mono);
+    font-size: .7rem;
+    font-weight: 700;
+  }
+  .point h3 {
+    margin: 0 0 2px;
+    font-size: clamp(.88rem, 1.02vw, 1rem);
+    font-weight: 750;
+    line-height: 1.25;
+    letter-spacing: -.01em;
+    color: var(--ink);
+  }
+  .point p {
+    margin: 0;
+    font-size: clamp(.78rem, .9vw, .9rem);
+    line-height: 1.48;
+    color: var(--ink-soft);
+  }
+  .side-panel {
+    display: flex;
+    flex-direction: column;
+    gap: clamp(8px, 1vw, 11px);
+    min-width: 0;
+  }
+  .status-card {
+    flex: 1;
+    padding: clamp(12px, 1.35vw, 17px) clamp(13px, 1.5vw, 19px);
+  }
+  .status-list {
+    list-style: none;
+    margin: 8px 0 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .status-list li {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    gap: 8px;
+    font-size: clamp(.74rem, .86vw, .86rem);
+    line-height: 1.42;
+    color: var(--ink-soft);
+  }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 58px;
+    padding: 3px 7px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    font-family: var(--mono);
+    font-size: .57rem;
+    font-weight: 700;
+    letter-spacing: .06em;
+    line-height: 1.25;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .badge--done { background: rgba(23, 100, 83, .13); border-color: rgba(23, 100, 83, .22); color: var(--green-deep); }
+  .badge--check { background: rgba(43, 123, 130, .13); border-color: rgba(43, 123, 130, .24); color: #1f5f66; }
+  .badge--live { background: var(--lime); border-color: rgba(19, 37, 43, .16); color: var(--ink); }
+  .badge--warn { background: rgba(240, 180, 90, .26); border-color: rgba(196, 123, 42, .28); color: #7a4a12; }
+  .badge--todo { background: rgba(19, 37, 43, .055); border-color: var(--line); color: var(--muted); }
+  .handoff {
+    padding: clamp(11px, 1.25vw, 15px) clamp(13px, 1.45vw, 18px);
+    border: 1px solid rgba(217, 242, 107, .3);
+    border-radius: 16px;
+    background: rgba(22, 42, 40, .94);
+    color: var(--on-dark);
+    box-shadow: 0 22px 44px -30px rgba(14, 27, 26, .85);
+  }
+  .handoff .label { color: var(--lime); }
+  .handoff-flow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px 6px;
+    margin: 7px 0 8px;
+  }
+  .h-node {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 8px;
+    border: 1px solid rgba(242, 241, 232, .16);
+    border-radius: 7px;
+    background: rgba(242, 241, 232, .06);
+    font-family: var(--mono);
+    font-size: clamp(.6rem, .72vw, .7rem);
+    font-weight: 600;
+    line-height: 1.3;
+    color: var(--on-dark);
+    white-space: nowrap;
+  }
+  .h-node--accent { background: var(--lime); border-color: var(--lime); color: var(--ink); }
+  .h-arrow {
+    font-family: var(--mono);
+    font-size: .8rem;
+    font-weight: 700;
+    color: var(--lime);
+  }
+  .file-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .handoff code {
+    padding: .12em .38em;
+    border-color: rgba(242, 241, 232, .12);
+    background: rgba(242, 241, 232, .075);
+    color: var(--lime);
+    font-size: clamp(.58rem, .68vw, .66rem);
+  }
+  .next-strip {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--line);
+    font-size: clamp(.72rem, .84vw, .82rem);
+    line-height: 1.35;
+    color: var(--muted);
+  }
+  .next-strip b { color: var(--ink); font-weight: 700; }
+  .next-label {
+    font-family: var(--mono);
+    font-size: .62rem;
+    font-weight: 700;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .next-arrow { color: var(--green-deep); font-weight: 700; }
+
+  /* ---------- Bottom navigation ---------- */
+  .controls {
+    position: relative;
+    z-index: 20;
+    height: 56px;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 16px;
+    padding: 0 22px;
+    border-top: 1px solid rgba(255, 255, 255, .06);
+    background: #0b1514;
+    color: #dbe7e1;
+  }
+  .controls-left {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 12px;
+    letter-spacing: .02em;
+    color: #84a09a;
+    white-space: nowrap;
+  }
+  .controls-left kbd {
+    display: inline-grid;
+    place-items: center;
+    min-width: 21px;
+    height: 21px;
+    padding: 0 5px;
+    border: 1px solid rgba(255, 255, 255, .14);
+    border-radius: 5px;
+    background: rgba(255, 255, 255, .04);
+    font-family: var(--mono);
+    font-size: 10px;
+    color: #b8cbc6;
+  }
+  .controls-left .sep { margin: 0 5px; color: #46615c; }
+  .controls-center { display: flex; align-items: center; gap: 11px; }
+  .ctrl {
+    display: inline-grid;
+    place-items: center;
+    width: 34px; height: 34px;
+    padding: 0;
+    border: 1px solid rgba(255, 255, 255, .16);
+    border-radius: 50%;
+    background: transparent;
+    color: #e3ede8;
+    cursor: pointer;
+    transition: border-color .2s ease, background .2s ease, color .2s ease, opacity .2s ease;
+  }
+  .ctrl svg { width: 16px; height: 16px; }
+  .ctrl:hover:not(:disabled) {
+    border-color: rgba(217, 242, 107, .65);
+    background: rgba(217, 242, 107, .1);
+    color: var(--lime);
+  }
+  .ctrl:disabled { opacity: .28; cursor: default; }
+  .counter {
+    min-width: 72px;
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: .08em;
+    text-align: center;
+    color: #7e9993;
+  }
+  .counter #current { color: var(--on-dark); font-weight: 700; }
+  .counter .slash { margin: 0 4px; color: #4c6661; }
+  .dots { display: flex; align-items: center; gap: 2px; }
+  .dot {
+    position: relative;
+    width: 18px; height: 28px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+    transition: width .25s ease;
+  }
+  .dot::before {
+    content: "";
+    position: absolute;
+    top: 50%; left: 50%;
+    width: 6px; height: 6px;
+    border-radius: 99px;
+    background: #526b66;
+    transform: translate(-50%, -50%);
+    transition: width .25s ease, background .25s ease;
+  }
+  .dot:hover::before { background: #9bb3ad; }
+  .dot.is-active { width: 28px; }
+  .dot.is-active::before { width: 22px; background: var(--lime); }
+  .controls-right { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+  .lang-link { text-decoration: none; }
+  .fs-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 34px;
+    padding: 0 12px;
+    border: 1px solid rgba(255, 255, 255, .16);
+    border-radius: 99px;
+    background: transparent;
+    color: #c5d6d1;
+    font-size: 12px;
+    letter-spacing: .02em;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: border-color .2s ease, background .2s ease, color .2s ease;
+  }
+  .fs-btn svg { width: 14px; height: 14px; }
+  .fs-btn:hover {
+    border-color: rgba(217, 242, 107, .65);
+    background: rgba(217, 242, 107, .1);
+    color: var(--lime);
+  }
+  .ctrl:focus-visible,
+  .fs-btn:focus-visible,
+  .dot:focus-visible {
+    outline: 2px solid var(--lime);
+    outline-offset: 2px;
+  }
+  .dot:focus-visible { outline-offset: -2px; border-radius: 6px; }
+  /* ---------- Responsive ---------- */
+  @media screen and (max-width: 1080px) {
+    .controls-left { visibility: hidden; }
+    .controls { grid-template-columns: 1fr auto 1fr; }
+  }
+  @media screen and (max-width: 900px) {
+    body { overflow: auto; }
+    .deck { height: calc(100dvh - 56px); }
+    .slide { overflow-y: auto; padding: 20px 18px 24px; }
+    .wrap { height: auto; min-height: 100%; }
+    .slide-body { justify-content: flex-start; padding-top: 14px; }
+    .slide-head { align-items: flex-start; }
+    .slide-tag { display: none; }
+    .title-grid,
+    .part-grid { grid-template-columns: 1fr; }
+    .title-grid { align-content: start; padding-top: 4px; }
+    .title-copy h1 { font-size: clamp(2.6rem, 13vw, 4.2rem); }
+    .title-foot { margin-top: 20px; }
+    .lineup { margin-top: 6px; }
+    h2 { margin-top: 8px; font-size: clamp(1.45rem, 6vw, 2rem); }
+    .handoff-flow { align-items: flex-start; }
+    .h-node { white-space: normal; }
+    .controls { padding: 0 10px; gap: 6px; grid-template-columns: auto 1fr auto; }
+    .controls-left { display: none; }
+    .controls-center { gap: 5px; justify-content: center; }
+    .dots { display: none; }
+    .counter { min-width: 56px; }
+    .fs-btn { width: 34px; padding: 0; justify-content: center; }
+    .fs-btn span { display: none; }
+    .lang-link { display: none; }
+  }
+  @media screen and (max-height: 620px) and (min-width: 901px) {
+    .slide { padding-top: 16px; padding-bottom: 12px; }
+    .slide--title { padding-top: 14px; padding-bottom: 10px; }
+    h2 { margin-top: 4px; margin-bottom: 9px; font-size: clamp(1.45rem, 2.25vw, 1.95rem); }
+    .title-copy h1 { margin-bottom: 10px; font-size: clamp(2.5rem, 4.7vw, 4.2rem); }
+    .eyebrow { margin-bottom: 8px; }
+    .lede { margin-bottom: 12px; font-size: clamp(.88rem, 1.05vw, 1rem); line-height: 1.45; }
+    .lineup { gap: 5px; padding: 10px 12px; }
+    .lineup-item { padding: 5px 8px; }
+    .lineup-foot { padding-top: 6px; }
+    .part-grid { gap: 10px 13px; }
+    .main-panel { gap: 5px; padding: 10px 13px; }
+    .points { gap: 5px; }
+    .point { grid-template-columns: 24px minmax(0, 1fr); gap: 8px; }
+    .point-num { width: 22px; height: 22px; font-size: .64rem; }
+    .point h3 { font-size: clamp(.8rem, .94vw, .9rem); }
+    .point p { font-size: clamp(.7rem, .82vw, .8rem); line-height: 1.36; }
+    .side-panel { gap: 7px; }
+    .status-card { padding: 9px 12px; }
+    .status-list { margin-top: 5px; gap: 4px; }
+    .status-list li { font-size: clamp(.68rem, .79vw, .78rem); line-height: 1.32; }
+    .badge { padding: 2px 6px; min-width: 52px; font-size: .54rem; }
+    .handoff { padding: 8px 11px; }
+    .handoff-flow { margin: 4px 0 6px; }
+    .h-node { padding: 3px 6px; font-size: clamp(.56rem, .66vw, .64rem); }
+    .handoff code { font-size: clamp(.54rem, .63vw, .62rem); }
+    .next-strip { margin-top: 4px; padding-top: 5px; font-size: clamp(.66rem, .78vw, .74rem); }
+    .controls { height: 48px; }
+    .deck { height: calc(100dvh - 48px); }
+  }
+  @media screen and (max-height: 520px) and (min-width: 901px) {
+    .slide { padding-top: 11px; padding-bottom: 9px; }
+    .slide--title { padding-top: 9px; padding-bottom: 8px; }
+    .lineup { gap: 4px; padding: 8px 10px; }
+    .lineup-item { padding: 4px 8px; }
+    .lineup-note { display: none; }
+    .lineup-hint { display: none; }
+    .title-copy h1 { font-size: clamp(2.2rem, 4.1vw, 3.5rem); margin-bottom: 8px; }
+    .title-foot { margin-top: 4px; padding-top: 6px; }
+    h2 { font-size: clamp(1.28rem, 1.95vw, 1.65rem); margin: 2px 0 6px; }
+    .point p { line-height: 1.27; }
+    .status-list li { line-height: 1.26; }
+    .next-strip { margin-top: 3px; padding-top: 4px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      transition-duration: .001ms !important;
+      animation-duration: .001ms !important;
+    }
+    .reveal { opacity: 1; transform: none; }
+  }
+
+  /* ---------- Print (one 16:9 slide per page) ---------- */
+  @page { size: 13.333in 7.5in; margin: 0; }
+  @media print {
+    html, body {
+      width: auto;
+      height: auto;
+      overflow: visible;
+      background: #fff;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .progress, .controls { display: none !important; }
+    .deck { height: auto; overflow: visible; background: none; }
+    .slide {
+      position: relative;
+      inset: auto;
+      display: flex !important;
+      width: 13.333in;
+      height: 7.5in;
+      opacity: 1 !important;
+      visibility: visible !important;
+      pointer-events: auto !important;
+      transform: none !important;
+      overflow: hidden;
+      break-after: page;
+      page-break-after: always;
+    }
+    .slide:last-child { break-after: auto; page-break-after: auto; }
+    .reveal { opacity: 1 !important; transform: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="progress" aria-hidden="true"><span id="progressBar"></span></div>
+
+<main class="deck" id="deck">
+
+  <!-- 00 · Title / agenda -->
+  <section class="slide slide--dark slide--title is-active" id="title" data-title="Four parts, one pipeline" aria-hidden="false">
+    <div class="title-grid">
+      <div class="title-copy">
+        <span class="eyebrow reveal">UR5 Virtual Teleoperation · Team walkthrough</span>
+        <h1 class="reveal" style="--d:70ms">Four parts.<br><span class="lime">One pipeline.</span></h1>
+        <p class="lede reveal" style="--d:140ms">A target pose becomes smooth UR5 motion. Each of us takes one short section: what it does, where it stands, and what it hands to the next person.</p>
+        <div class="title-facts reveal" style="--d:210ms">
+          <div><strong>4</strong><span>presenters</span></div>
+          <div><strong>4</strong><span>short sections</span></div>
+          <div><strong>1</strong><span>shared pipeline</span></div>
+        </div>
+      </div>
+
+      <nav class="lineup reveal" style="--d:160ms" aria-label="Four presenters and their sections">
+        <div class="lineup-head">
+          <span class="label">Today's four parts</span>
+          <span class="lineup-hint">click to jump</span>
+        </div>
+
+        <a class="lineup-item" href="#part1" style="--role: #7fd6a8">
+          <span class="lineup-num">01</span>
+          <span class="lineup-body">
+            <span class="lineup-role">Simulator &amp; Forward Kinematics</span>
+            <span class="lineup-name">Alireza Saadatmand</span>
+            <span class="lineup-note">UR5 model · DH chain · Jacobian</span>
+          </span>
+          <span class="lineup-go" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 3 5 5-5 5"/></svg></span>
+        </a>
+
+        <a class="lineup-item" href="#part2" style="--role: #79cbd4">
+          <span class="lineup-num">02</span>
+          <span class="lineup-body">
+            <span class="lineup-role">Math Core &amp; Orientation</span>
+            <span class="lineup-name">Abolfazl Shakeri</span>
+            <span class="lineup-note">Unit quaternions · pose transforms</span>
+          </span>
+          <span class="lineup-go" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 3 5 5-5 5"/></svg></span>
+        </a>
+
+        <a class="lineup-item" href="#part3" style="--role: #f0a868">
+          <span class="lineup-num">03</span>
+          <span class="lineup-body">
+            <span class="lineup-role">Real-Time Inverse Kinematics</span>
+            <span class="lineup-name">Arash Gandomkar</span>
+            <span class="lineup-note">Target pose → joint angles</span>
+          </span>
+          <span class="lineup-go" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 3 5 5-5 5"/></svg></span>
+        </a>
+
+        <a class="lineup-item" href="#part4" style="--role: #ef8e7a">
+          <span class="lineup-num">04</span>
+          <span class="lineup-body">
+            <span class="lineup-role">UI &amp; System Integration</span>
+            <span class="lineup-name">Ali Kamali Far</span>
+            <span class="lineup-note">Controls · loop · feedback</span>
+          </span>
+          <span class="lineup-go" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 3 5 5-5 5"/></svg></span>
+        </a>
+
+        <div class="lineup-foot">
+          <span>target pose</span><span>→</span><span>IK</span><span>→</span><span>controller</span><span>→</span><span>PyBullet UR5</span><span>→</span><span>FK check</span>
+        </div>
+      </nav>
+    </div>
+    <footer class="title-foot">
+      <span>One short slide per presenter</span>
+      <span class="meta">5 slides · 4 presenters</span>
+    </footer>
+  </section>
+
+  <!-- 01 · Simulator & Forward Kinematics -->
+  <section class="slide slide--paper part-slide" id="part1" data-title="Part 1 · Simulator &amp; Forward Kinematics" aria-hidden="true" style="--role: #2b7b5d">
+    <div class="wrap">
+      <header class="slide-head">
+        <span class="kicker"><span class="kicker-num">01</span> Simulator &amp; Forward Kinematics</span>
+        <span class="slide-tag">Presenter 1 of 4 · Alireza Saadatmand</span>
+      </header>
+      <div class="slide-body">
+        <h2 class="reveal">A faithful robot and a <span class="hl">pose you can trust</span>.</h2>
+        <div class="part-grid">
+          <section class="panel main-panel reveal" style="--d:60ms" aria-label="What is going on">
+            <span class="label">What's going on</span>
+            <ol class="points">
+              <li class="point">
+                <span class="point-num">1</span>
+                <div>
+                  <h3>One shared UR5 model</h3>
+                  <p>PyBullet loads the UR5 URDF at the home pose; geometry, joint order, and limits come from one shared config.</p>
+                </div>
+              </li>
+              <li class="point">
+                <span class="point-num">2</span>
+                <div>
+                  <h3>FK through the DH chain</h3>
+                  <p>Six DH joints plus fixed base/tool offsets give <code>T_base_tool</code> as position + unit quaternion.</p>
+                </div>
+              </li>
+              <li class="point">
+                <span class="point-num">3</span>
+                <div>
+                  <h3>Jacobian + smooth motion</h3>
+                  <p>The 6×6 geometric Jacobian feeds IK. The controller moves within speed/acceleration limits and keeps the last good goal.</p>
+                </div>
+              </li>
+            </ol>
+          </section>
+          <aside class="side-panel">
+            <section class="panel status-card reveal" style="--d:110ms" aria-label="Where it stands">
+              <span class="label">Where it stands</span>
+              <ul class="status-list">
+                <li><span class="badge badge--done">Done</span><span>Live FK vs PyBullet: <span class="nowrap">0.000 mm</span> and <span class="nowrap">0.00°</span>.</span></li>
+                <li><span class="badge badge--check">Checked</span><span>Home pose <span class="nowrap">(0.000, 0.191, 1.001) m</span>, Jacobian rank 3 (singular); tested non-home pose rank 6.</span></li>
+                <li><span class="badge badge--live">Runs</span><span><code>python main.py</code> opens this simulator with the WASD joint panel.</span></li>
+              </ul>
+            </section>
+            <section class="handoff reveal" style="--d:150ms" aria-label="What it hands over">
+              <span class="label">What it hands over</span>
+              <div class="handoff-flow">
+                <span class="h-node">q · 6 joint angles</span>
+                <span class="h-arrow" aria-hidden="true">→</span>
+                <span class="h-node h-node--accent">Pose + T_base_tool + J(q)</span>
+              </div>
+              <div class="file-chips">
+                <code>simulation/</code><code>robotics/forward_kinematics/</code><code>config/robot_config.py</code>
+              </div>
+            </section>
+          </aside>
+        </div>
+      </div>
+      <footer class="next-strip">
+        <span class="next-label">Up next</span>
+        <span class="next-arrow" aria-hidden="true">→</span>
+        <span><b>Abolfazl Shakeri</b> · Math Core &amp; Orientation</span>
+      </footer>
+    </div>
+  </section>
+
+  <!-- 02 · Math Core & Orientation -->
+  <section class="slide slide--paper part-slide" id="part2" data-title="Part 2 · Math Core &amp; Orientation" aria-hidden="true" style="--role: #2b7780">
+    <div class="wrap">
+      <header class="slide-head">
+        <span class="kicker"><span class="kicker-num">02</span> Math Core &amp; Orientation</span>
+        <span class="slide-tag">Presenter 2 of 4 · Abolfazl Shakeri</span>
+      </header>
+      <div class="slide-body">
+        <h2 class="reveal">Valid, smooth, <span class="hl">gimbal-lock-free</span> orientations.</h2>
+        <div class="part-grid">
+          <section class="panel main-panel reveal" style="--d:60ms" aria-label="What is going on">
+            <span class="label">What's going on</span>
+            <ol class="points">
+              <li class="point">
+                <span class="point-num">1</span>
+                <div>
+                  <h3>Unit quaternion, scalar last</h3>
+                  <p>Orientations are unit quaternions <span class="ltr">(qx, qy, qz, qw)</span>; zero or non-finite input is rejected and every composition is re-normalized.</p>
+                </div>
+              </li>
+              <li class="point">
+                <span class="point-num">2</span>
+                <div>
+                  <h3>Base-axis steps compose</h3>
+                  <p>Each <span class="ltr">±5°</span> base-axis step left-multiplies the target via the Hamilton product: <code>q ← normalize(q_inc · q)</code>.</p>
+                </div>
+              </li>
+              <li class="point">
+                <span class="point-num">3</span>
+                <div>
+                  <h3>Conversions + error metric</h3>
+                  <p>Quaternion ↔ matrix conversions, vector rotation, and <code>rotation_distance</code> keep pose conventions aligned and measure orientation error.</p>
+                </div>
+              </li>
+            </ol>
+          </section>
+          <aside class="side-panel">
+            <section class="panel status-card reveal" style="--d:110ms" aria-label="Where it stands">
+              <span class="label">Where it stands</span>
+              <ul class="status-list">
+                <li><span class="badge badge--done">Done</span><span><code>robotics/quaternion.py</code>: normalize, Hamilton product, inverse, axis-angle, matrix pairs, and distance.</span></li>
+                <li><span class="badge badge--check">In use</span><span>Simulator feedback uses it for tool axes and orientation error.</span></li>
+                <li><span class="badge badge--todo">To do</span><span><code>robotics/transformations.py</code> for SE(3) / pose helpers is still empty.</span></li>
+              </ul>
+            </section>
+            <section class="handoff reveal" style="--d:150ms" aria-label="What it hands over">
+              <span class="label">What it hands over</span>
+              <div class="handoff-flow">
+                <span class="h-node">target q + axis step</span>
+                <span class="h-arrow" aria-hidden="true">→</span>
+                <span class="h-node h-node--accent">new unit q + error</span>
+              </div>
+              <div class="file-chips">
+                <code>robotics/quaternion.py</code><code>robotics/transformations.py</code><code>teleop_contract.py</code>
+              </div>
+            </section>
+          </aside>
+        </div>
+      </div>
+      <footer class="next-strip">
+        <span class="next-label">Up next</span>
+        <span class="next-arrow" aria-hidden="true">→</span>
+        <span><b>Arash Gandomkar</b> · Real-Time Inverse Kinematics</span>
+      </footer>
+    </div>
+  </section>
+
+  <!-- 03 · Real-Time Inverse Kinematics -->
+  <section class="slide slide--paper part-slide" id="part3" data-title="Part 3 · Real-Time Inverse Kinematics" aria-hidden="true" style="--role: #b4621f">
+    <div class="wrap">
+      <header class="slide-head">
+        <span class="kicker"><span class="kicker-num">03</span> Real-Time Inverse Kinematics</span>
+        <span class="slide-tag">Presenter 3 of 4 · Arash Gandomkar</span>
+      </header>
+      <div class="slide-body">
+        <h2 class="reveal">A target pose becomes joint angles — <span class="hl">or a safe no</span>.</h2>
+        <div class="part-grid">
+          <section class="panel main-panel reveal" style="--d:60ms" aria-label="What is going on">
+            <span class="label">What's going on</span>
+            <ol class="points">
+              <li class="point">
+                <span class="point-num">1</span>
+                <div>
+                  <h3>Seeded solve</h3>
+                  <p>Input: target <code>Pose</code> + current joint angles as the seed. Output: six joint angles or a clear failure.</p>
+                </div>
+              </li>
+              <li class="point">
+                <span class="point-num">2</span>
+                <div>
+                  <h3>FK + Jacobian inside</h3>
+                  <p>Iterate on position and orientation error together; bound iterations and enforce UR5 joint limits.</p>
+                </div>
+              </li>
+              <li class="point">
+                <span class="point-num">3</span>
+                <div>
+                  <h3>Safe failure path</h3>
+                  <p>Home is singular (rank 3). Unreachable targets or exhausted iterations return failure, keeping the last accepted goal.</p>
+                </div>
+              </li>
+            </ol>
+          </section>
+          <aside class="side-panel">
+            <section class="panel status-card reveal" style="--d:110ms" aria-label="Where it stands">
+              <span class="label">Where it stands</span>
+              <ul class="status-list">
+                <li><span class="badge badge--check">Ready</span><span>Interface: <code>KinematicsInterface.inverse(target, current_joints)</code>.</span></li>
+                <li><span class="badge badge--check">Ready</span><span>Controller hooks: <code>apply_ik_result()</code>, <code>reject()</code>, <code>last_error</code>.</span></li>
+                <li><span class="badge badge--todo">To build</span><span><code>robotics/inverse_kinematics.py</code> is still empty — this is the next module.</span></li>
+              </ul>
+            </section>
+            <section class="handoff reveal" style="--d:150ms" aria-label="What it hands over">
+              <span class="label">What it hands over</span>
+              <div class="handoff-flow">
+                <span class="h-node">target pose + seed q</span>
+                <span class="h-arrow" aria-hidden="true">→</span>
+                <span class="h-node h-node--accent">q · 6 angles / failure</span>
+              </div>
+              <div class="file-chips">
+                <code>robotics/inverse_kinematics.py</code><code>robotics/forward_kinematics/</code>
+              </div>
+            </section>
+          </aside>
+        </div>
+      </div>
+      <footer class="next-strip">
+        <span class="next-label">Up next</span>
+        <span class="next-arrow" aria-hidden="true">→</span>
+        <span><b>Ali Kamali Far</b> · UI &amp; System Integration</span>
+      </footer>
+    </div>
+  </section>
+
+  <!-- 04 · UI & System Integration -->
+  <section class="slide slide--paper part-slide" id="part4" data-title="Part 4 · UI &amp; System Integration" aria-hidden="true" style="--role: #a6452f">
+    <div class="wrap">
+      <header class="slide-head">
+        <span class="kicker"><span class="kicker-num">04</span> UI &amp; System Integration</span>
+        <span class="slide-tag">Presenter 4 of 4 · Ali Kamali Far</span>
+      </header>
+      <div class="slide-body">
+        <h2 class="reveal">One window to set the target and <span class="hl">watch the arm follow</span>.</h2>
+        <div class="part-grid">
+          <section class="panel main-panel reveal" style="--d:60ms" aria-label="What is going on">
+            <span class="label">What's going on</span>
+            <ol class="points">
+              <li class="point">
+                <span class="point-num">1</span>
+                <div>
+                  <h3>Target controls</h3>
+                  <p>X/Y/Z sliders, <span class="ltr">±5°</span> base-axis rotation buttons, reset, and live position + quaternion readout.</p>
+                </div>
+              </li>
+              <li class="point">
+                <span class="point-num">2</span>
+                <div>
+                  <h3>Integration loop</h3>
+                  <p><code>create_integrated_window()</code> sends the latest target + current joints to IK; accepted angles move the simulator, failures keep the previous command.</p>
+                </div>
+              </li>
+              <li class="point">
+                <span class="point-num">3</span>
+                <div>
+                  <h3>Robot view + feedback</h3>
+                  <p>PyBullet is embedded in Tkinter (native OpenGL or EGL fallback) with live FK-vs-PyBullet feedback in the sidebar.</p>
+                </div>
+              </li>
+            </ol>
+          </section>
+          <aside class="side-panel">
+            <section class="panel status-card reveal" style="--d:110ms" aria-label="Where it stands">
+              <span class="label">Where it stands</span>
+              <ul class="status-list">
+                <li><span class="badge badge--live">Runs now</span><span><code>python main.py</code> opens the simulator with the WASD joint panel and live FK feedback.</span></li>
+                <li><span class="badge badge--check">Scaffolded</span><span><code>gui/main_window.py</code> has target controls, status label, and the integrated tick loop.</span></li>
+                <li><span class="badge badge--todo">To wire</span><span>Point <code>main.py</code> at the integrated window; connect quaternion math + IK.</span></li>
+              </ul>
+            </section>
+            <section class="handoff reveal" style="--d:150ms" aria-label="End-to-end flow">
+              <span class="label">End-to-end flow</span>
+              <div class="handoff-flow">
+                <span class="h-node">GUI target</span>
+                <span class="h-arrow" aria-hidden="true">→</span>
+                <span class="h-node">IK</span>
+                <span class="h-arrow" aria-hidden="true">→</span>
+                <span class="h-node">controller</span>
+                <span class="h-arrow" aria-hidden="true">→</span>
+                <span class="h-node">PyBullet</span>
+                <span class="h-arrow" aria-hidden="true">→</span>
+                <span class="h-node h-node--accent">FK check</span>
+              </div>
+              <div class="file-chips">
+                <code>gui/</code><code>main.py</code><code>teleop_contract.py</code>
+              </div>
+            </section>
+          </aside>
+        </div>
+      </div>
+      <footer class="next-strip">
+        <span class="next-label">That's the loop</span>
+        <span class="next-arrow" aria-hidden="true">→</span>
+        <span><b>Questions &amp; live demo</b></span>
+      </footer>
+    </div>
+  </section>
+
+</main>
+
+<nav class="controls" aria-label="Slide controls">
+  <div class="controls-left" aria-hidden="true">
+    <kbd>←</kbd><kbd>→</kbd> navigate <span class="sep">·</span> <kbd>F</kbd> full screen
+  </div>
+  <div class="controls-center">
+    <button class="ctrl" id="prev" type="button" aria-label="Previous slide" disabled>
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg>
+    </button>
+    <span class="counter" aria-hidden="true"><span id="current">01</span><span class="slash">/</span><span id="total">05</span></span>
+    <div class="dots" id="dots" role="group" aria-label="Jump to slide"></div>
+    <button class="ctrl" id="next" type="button" aria-label="Next slide">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg>
+    </button>
+  </div>
+  <div class="controls-right">
+    <a class="fs-btn lang-link" href="project-presentation-fa.html" hreflang="fa" lang="fa" dir="rtl" aria-label="نمایش نسخهٔ فارسی">فارسی</a>
+    <button class="fs-btn" id="fullscreen" type="button" aria-label="Enter full screen">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2H2v4M10 2h4v4M6 14H2v-4M10 14h4v-4"/></svg>
+      <span id="fsLabel">Full screen</span>
+    </button>
+  </div>
+</nav>
+
+<div class="sr-only" id="liveRegion" aria-live="polite" aria-atomic="true"></div>
+
+<script>
+(() => {
+  "use strict";
+
+  const slides = Array.from(document.querySelectorAll(".slide"));
+  const deck = document.getElementById("deck");
+  const dotsWrap = document.getElementById("dots");
+  const prevBtn = document.getElementById("prev");
+  const nextBtn = document.getElementById("next");
+  const currentEl = document.getElementById("current");
+  const totalEl = document.getElementById("total");
+  const progressBar = document.getElementById("progressBar");
+  const fsBtn = document.getElementById("fullscreen");
+  const fsLabel = document.getElementById("fsLabel");
+  const liveRegion = document.getElementById("liveRegion");
+  const pad = (value) => String(value).padStart(2, "0");
+  let index = 0;
+
+  totalEl.textContent = pad(slides.length);
+
+  slides.forEach((slide, i) => {
+    slide.setAttribute("role", "group");
+    slide.setAttribute("aria-roledescription", "slide");
+    slide.setAttribute("aria-label", `${i + 1} of ${slides.length}: ${slide.dataset.title || "Slide"}`);
+
+    const dot = document.createElement("button");
+    dot.type = "button";
+    dot.className = "dot";
+    dot.setAttribute("aria-label", `Jump to slide ${i + 1}: ${slide.dataset.title || "Slide"}`);
+    dot.title = `${i + 1}. ${slide.dataset.title || "Slide"}`;
+    dot.addEventListener("click", () => go(i));
+    dotsWrap.appendChild(dot);
+  });
+
+  const dots = Array.from(dotsWrap.children);
+
+  function indexFromHash() {
+    const id = decodeURIComponent(location.hash.slice(1));
+    const found = slides.findIndex((slide) => slide.id === id);
+    return found >= 0 ? found : 0;
+  }
+
+  function go(target, options = {}) {
+    const next = Math.max(0, Math.min(slides.length - 1, target));
+    index = next;
+
+    slides.forEach((slide, i) => {
+      const active = i === index;
+      slide.classList.toggle("is-active", active);
+      slide.setAttribute("aria-hidden", String(!active));
+    });
+
+    dots.forEach((dot, i) => {
+      const active = i === index;
+      dot.classList.toggle("is-active", active);
+      if (active) dot.setAttribute("aria-current", "step");
+      else dot.removeAttribute("aria-current");
+    });
+
+    currentEl.textContent = pad(index + 1);
+    progressBar.style.transform = `scaleX(${(index + 1) / slides.length})`;
+    prevBtn.disabled = index === 0;
+    nextBtn.disabled = index === slides.length - 1;
+
+    if (options.hash !== false) {
+      history.replaceState(null, "", `#${slides[index].id}`);
+    }
+    document.title = index === 0
+      ? "Project Walkthrough · UR5 Virtual Teleoperation"
+      : `${slides[index].dataset.title} · UR5 Virtual Teleoperation`;
+
+    if (options.announce !== false) {
+      liveRegion.textContent = `Slide ${index + 1} of ${slides.length}: ${slides[index].dataset.title}`;
+    }
+  }
+
+  async function toggleFullscreen() {
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else if (document.documentElement.requestFullscreen) {
+        await document.documentElement.requestFullscreen();
+      }
+    } catch (error) {
+      /* Fullscreen can be blocked by browser policy; navigation still works. */
+    }
+  }
+
+  function syncFullscreenLabel() {
+    const active = Boolean(document.fullscreenElement);
+    fsLabel.textContent = active ? "Exit full screen" : "Full screen";
+    fsBtn.setAttribute("aria-label", active ? "Exit full screen" : "Enter full screen");
+  }
+
+  prevBtn.addEventListener("click", () => go(index - 1));
+  nextBtn.addEventListener("click", () => go(index + 1));
+  fsBtn.addEventListener("click", toggleFullscreen);
+  document.addEventListener("fullscreenchange", syncFullscreenLabel);
+
+  window.addEventListener("keydown", (event) => {
+    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+
+    const target = event.target;
+    const tag = target && target.tagName;
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (target && target.isContentEditable)) return;
+
+    const onControl = target && target.closest && target.closest("button, a");
+    if (onControl && (event.key === " " || event.key === "Enter")) return;
+
+    if (event.code === "KeyF" || event.key === "f" || event.key === "F") {
+      event.preventDefault();
+      toggleFullscreen();
+      return;
+    }
+
+    switch (event.key) {
+      case "ArrowRight":
+      case "PageDown":
+      case " ":
+        event.preventDefault();
+        go(index + 1);
+        break;
+      case "ArrowLeft":
+      case "PageUp":
+        event.preventDefault();
+        go(index - 1);
+        break;
+      case "Home":
+        event.preventDefault();
+        go(0);
+        break;
+      case "End":
+        event.preventDefault();
+        go(slides.length - 1);
+        break;
+      default:
+        break;
+    }
+  });
+
+  let touchStart = null;
+  deck.addEventListener("touchstart", (event) => {
+    if (event.touches.length !== 1) return;
+    const touch = event.touches[0];
+    touchStart = { x: touch.clientX, y: touch.clientY };
+  }, { passive: true });
+
+  deck.addEventListener("touchend", (event) => {
+    if (!touchStart) return;
+    const touch = event.changedTouches[0];
+    const dx = touch.clientX - touchStart.x;
+    const dy = touch.clientY - touchStart.y;
+    touchStart = null;
+    if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.6) {
+      go(index + (dx < 0 ? 1 : -1));
+    }
+  }, { passive: true });
+
+  window.addEventListener("hashchange", () => go(indexFromHash(), { hash: false }));
+
+  go(indexFromHash(), { hash: false, announce: false });
+  document.documentElement.dataset.ready = "true";
+})();
+</script>
+</body>
+</html>

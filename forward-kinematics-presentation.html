@@ -1,0 +1,2229 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<link rel="alternate" hreflang="fa" href="forward-kinematics-presentation-fa.html">
+<title>Forward Kinematics · UR5 Virtual Teleoperation</title>
+<meta name="description" content="A short team presentation on UR5 forward kinematics: the chain, a home-pose example, and how each project role uses it.">
+<style>
+  :root {
+    --ink: #13252b;
+    --ink-soft: #33494d;
+    --muted: #5d7271;
+    --paper: #f5f2e8;
+    --card: #fdfbf6;
+    --line: rgba(19, 37, 43, .14);
+    --line-strong: rgba(19, 37, 43, .26);
+    --lime: #d9f26b;
+    --green: #176453;
+    --green-deep: #0e5043;
+    --teal: #2b7b82;
+    --orange: #dc7a43;
+    --amber: #f0b45a;
+    --dark: #0e1b1a;
+    --dark-2: #162a28;
+    --on-dark: #f2f1e8;
+    --on-dark-muted: #a3b9b4;
+    --sans: "Avenir Next", "Segoe UI", "Helvetica Neue", "Liberation Sans", Arial, sans-serif;
+    --mono: "SFMono-Regular", "Cascadia Code", "JetBrains Mono", "DejaVu Sans Mono", Consolas, monospace;
+    --shadow: 0 18px 38px -32px rgba(14, 27, 26, .5);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    overflow: hidden;
+    background: #0b1514;
+    color: var(--ink);
+    font-family: var(--sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  button { font: inherit; }
+  sub { font-size: .68em; line-height: 0; }
+  code {
+    font-family: var(--mono);
+    font-size: .86em;
+    padding: .08em .34em;
+    border: 1px solid rgba(19, 37, 43, .08);
+    border-radius: 5px;
+    background: rgba(19, 37, 43, .065);
+    color: var(--green-deep);
+    white-space: nowrap;
+  }
+  .sr-only {
+    position: absolute;
+    width: 1px; height: 1px;
+    padding: 0; margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  /* ---------- Deck shell ---------- */
+  .progress {
+    position: fixed;
+    inset: 0 0 auto 0;
+    height: 3px;
+    z-index: 50;
+    background: rgba(255, 255, 255, .06);
+    pointer-events: none;
+  }
+  .progress span {
+    display: block;
+    height: 100%;
+    background: var(--lime);
+    transform-origin: left center;
+    transform: scaleX(.125);
+    transition: transform .4s cubic-bezier(.2, .8, .2, 1);
+  }
+  .deck {
+    position: relative;
+    height: calc(100dvh - 56px);
+    overflow: hidden;
+    background: var(--dark);
+  }
+  .slide {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    padding: clamp(22px, 3vw, 42px) clamp(24px, 5.2vw, 84px) clamp(18px, 2.2vw, 30px);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    overflow: hidden;
+    transform: translateY(10px) scale(.995);
+    transition: opacity .35s ease, transform .45s cubic-bezier(.2, .8, .2, 1), visibility .35s;
+  }
+  .slide.is-active {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: none;
+    z-index: 1;
+  }
+  .slide--paper {
+    background:
+      radial-gradient(900px 520px at 100% -12%, rgba(217, 242, 107, .32), transparent 62%),
+      linear-gradient(140deg, #f8f5ec 0%, #f0ecdf 100%);
+    color: var(--ink);
+  }
+  .slide--paper::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image: radial-gradient(rgba(19, 37, 43, .17) 1px, transparent 1.3px);
+    background-size: 26px 26px;
+    -webkit-mask-image: linear-gradient(115deg, transparent 38%, #000 100%);
+    mask-image: linear-gradient(115deg, transparent 38%, #000 100%);
+    opacity: .55;
+    pointer-events: none;
+  }
+  .slide--dark {
+    background:
+      radial-gradient(900px 560px at 84% 12%, rgba(217, 242, 107, .13), transparent 60%),
+      radial-gradient(720px 600px at 0% 100%, rgba(43, 123, 130, .24), transparent 62%),
+      var(--dark);
+    color: var(--on-dark);
+  }
+  .slide--dark::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image: radial-gradient(rgba(242, 241, 232, .16) 1px, transparent 1.3px);
+    background-size: 28px 28px;
+    -webkit-mask-image: radial-gradient(circle at 74% 48%, #000, transparent 68%);
+    mask-image: radial-gradient(circle at 74% 48%, #000, transparent 70%);
+    pointer-events: none;
+  }
+  .wrap {
+    position: relative;
+    z-index: 1;
+    width: min(1240px, 100%);
+    height: 100%;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+  }
+  .slide-body {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+
+  /* ---------- Reveal animation ---------- */
+  .reveal {
+    opacity: 0;
+    transform: translateY(14px);
+    transition: opacity .5s ease, transform .55s cubic-bezier(.2, .8, .2, 1);
+    transition-delay: 0s;
+  }
+  .slide.is-active .reveal {
+    opacity: 1;
+    transform: none;
+    transition-delay: var(--d, 0ms);
+  }
+
+  /* ---------- Shared slide typography ---------- */
+  .slide-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-height: 24px;
+    flex: none;
+  }
+  .slide--dark code {
+    border-color: rgba(242, 241, 232, .1);
+    background: rgba(242, 241, 232, .075);
+    color: var(--lime);
+  }
+  .kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    font-family: var(--mono);
+    font-size: clamp(.66rem, .8vw, .78rem);
+    font-weight: 600;
+    letter-spacing: .11em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    white-space: nowrap;
+  }
+  .kicker-num {
+    display: inline-grid;
+    place-items: center;
+    min-width: 25px;
+    height: 21px;
+    padding: 0 6px;
+    border-radius: 6px;
+    background: var(--ink);
+    color: var(--lime);
+    font-size: .68rem;
+    letter-spacing: .04em;
+  }
+  .slide-tag {
+    font-family: var(--mono);
+    font-size: clamp(.62rem, .74vw, .72rem);
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .slide--dark .kicker { color: var(--on-dark-muted); }
+  .slide--dark .kicker-num { background: var(--lime); color: var(--ink); }
+  .slide--dark .slide-tag { color: #7f9893; }
+
+  h2 {
+    margin: clamp(8px, 1vw, 14px) 0 clamp(14px, 1.7vw, 22px);
+    max-width: 1080px;
+    font-size: clamp(1.75rem, 3.3vw, 3.1rem);
+    line-height: 1.06;
+    font-weight: 800;
+    letter-spacing: -.035em;
+    color: var(--ink);
+  }
+  h2.h2--tight { margin-bottom: 6px; }
+  .hl {
+    padding: 0 .06em;
+    color: var(--green-deep);
+    background: linear-gradient(180deg, transparent 63%, rgba(217, 242, 107, .96) 63%, rgba(217, 242, 107, .96) 93%, transparent 93%);
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+  .slide--dark h2 { color: var(--on-dark); }
+  .slide--dark .hl {
+    color: var(--lime);
+    background: none;
+    padding: 0;
+  }
+  .label {
+    font-family: var(--mono);
+    font-size: clamp(.62rem, .72vw, .7rem);
+    font-weight: 600;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .card {
+    background: rgba(253, 251, 246, .86);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    box-shadow: var(--shadow);
+  }
+
+  /* ---------- Title slide ---------- */
+  .slide--title {
+    padding: clamp(22px, 3vw, 40px) clamp(24px, 5.2vw, 84px) clamp(14px, 1.8vw, 22px);
+  }
+  .title-grid {
+    position: relative;
+    z-index: 1;
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    max-width: 1240px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: 1.02fr .98fr;
+    align-items: center;
+    gap: clamp(16px, 2.4vw, 40px);
+  }
+  .eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: clamp(12px, 1.5vw, 20px);
+    font-family: var(--mono);
+    font-size: clamp(.66rem, .8vw, .78rem);
+    font-weight: 600;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--lime);
+  }
+  .eyebrow::before {
+    content: "";
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--lime);
+    box-shadow: 0 0 0 4px rgba(217, 242, 107, .15);
+  }
+  .title-copy h1 {
+    margin: 0 0 clamp(14px, 1.7vw, 22px);
+    font-size: clamp(3.2rem, 6.7vw, 6.3rem);
+    line-height: .94;
+    font-weight: 800;
+    letter-spacing: -.055em;
+    color: var(--on-dark);
+  }
+  .title-copy h1 .lime { color: var(--lime); }
+  .lede {
+    max-width: 550px;
+    margin: 0 0 clamp(18px, 2.1vw, 28px);
+    font-size: clamp(1rem, 1.32vw, 1.22rem);
+    line-height: 1.55;
+    color: var(--on-dark-muted);
+  }
+  .title-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: clamp(14px, 1.8vw, 26px);
+  }
+  .title-facts div {
+    display: flex;
+    align-items: baseline;
+    gap: 9px;
+    padding-right: clamp(14px, 1.8vw, 26px);
+    border-right: 1px solid rgba(242, 241, 232, .15);
+  }
+  .title-facts div:last-child { border-right: 0; padding-right: 0; }
+  .title-facts strong {
+    font-family: var(--mono);
+    font-size: clamp(1.45rem, 2.2vw, 2rem);
+    line-height: 1;
+    letter-spacing: -.04em;
+    color: var(--lime);
+  }
+  .title-facts span {
+    font-size: clamp(.76rem, .88vw, .88rem);
+    color: var(--on-dark-muted);
+  }
+  .title-foot {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    width: 100%;
+    max-width: 1240px;
+    margin: clamp(8px, 1.2vw, 16px) auto 0;
+    padding-top: 10px;
+    border-top: 1px solid rgba(242, 241, 232, .1);
+    font-family: var(--mono);
+    font-size: clamp(.64rem, .76vw, .74rem);
+    letter-spacing: .04em;
+    color: #7f9893;
+  }
+  .title-foot .mono { color: var(--lime); }
+  .hero-art {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 0;
+  }
+  .hero-art svg {
+    display: block;
+    width: min(100%, 560px);
+    height: auto;
+    overflow: visible;
+  }
+  .hero-art svg text {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 600;
+    fill: #dbe6e0;
+  }
+  .hero-art svg .hero-note {
+    font-size: 11.5px;
+    font-weight: 500;
+    letter-spacing: .04em;
+    fill: #93ada7;
+  }
+  .hero-art svg .axis-label { font-size: 11px; font-weight: 700; }
+
+  /* ---------- 01 · The idea ---------- */
+  .flow {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: stretch;
+    gap: clamp(10px, 1.2vw, 18px);
+  }
+  .flow-box {
+    padding: clamp(15px, 1.55vw, 21px) clamp(17px, 1.75vw, 25px);
+    border-radius: 18px;
+    min-width: 0;
+  }
+  .flow-box--in {
+    background: rgba(253, 251, 246, .84);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow);
+  }
+  .flow-box--out {
+    background: var(--dark);
+    border: 1px solid rgba(217, 242, 107, .36);
+    color: var(--on-dark);
+    box-shadow: 0 22px 44px -30px rgba(14, 27, 26, .85);
+  }
+  .flow-label {
+    display: block;
+    margin-bottom: 7px;
+    font-family: var(--mono);
+    font-size: clamp(.63rem, .74vw, .7rem);
+    font-weight: 600;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .flow-box--out .flow-label { color: var(--lime); }
+  .flow-formula {
+    margin-bottom: 8px;
+    font-family: var(--mono);
+    font-size: clamp(.98rem, 1.55vw, 1.42rem);
+    font-weight: 600;
+    letter-spacing: -.025em;
+    line-height: 1.35;
+    color: var(--ink);
+    white-space: nowrap;
+  }
+  .flow-box--out .flow-formula { color: var(--on-dark); }
+  .flow-box p {
+    margin: 0;
+    font-size: clamp(.82rem, .97vw, .98rem);
+    line-height: 1.5;
+    color: var(--ink-soft);
+  }
+  .flow-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    font-size: clamp(.82rem, .97vw, .98rem);
+    line-height: 1.45;
+    color: var(--on-dark-muted);
+  }
+  .flow-list li { display: flex; align-items: baseline; gap: 8px; }
+  .flow-list li::before {
+    content: "";
+    flex: none;
+    width: 5px; height: 5px;
+    border-radius: 50%;
+    background: var(--lime);
+    transform: translateY(-2px);
+  }
+  .flow-list b { color: var(--on-dark); font-weight: 650; }
+  .flow-arrow {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-width: 66px;
+  }
+  .flow-op {
+    padding: 4px 10px 4px 12px;
+    border-radius: 99px;
+    background: var(--lime);
+    color: var(--ink);
+    font-family: var(--mono);
+    font-size: .72rem;
+    font-weight: 700;
+    letter-spacing: .12em;
+  }
+  .flow-arrow svg { width: 56px; height: 22px; color: var(--ink); }
+  .two-col {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: clamp(12px, 1.4vw, 18px);
+    margin-top: clamp(12px, 1.4vw, 18px);
+  }
+  .mini-card {
+    padding: clamp(12px, 1.3vw, 17px) clamp(15px, 1.55vw, 21px);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: rgba(253, 251, 246, .55);
+  }
+  .mini-card--fk {
+    background: rgba(23, 100, 83, .085);
+    border-color: rgba(23, 100, 83, .22);
+  }
+  .mini-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 5px;
+  }
+  .mini-tag {
+    flex: none;
+    padding: 3px 7px;
+    border-radius: 6px;
+    background: var(--green);
+    color: #fff;
+    font-family: var(--mono);
+    font-size: .64rem;
+    font-weight: 700;
+    letter-spacing: .09em;
+  }
+  .mini-tag--ghost {
+    background: transparent;
+    border: 1px solid var(--line-strong);
+    color: var(--muted);
+  }
+  .mini-card h3 {
+    margin: 0;
+    font-size: clamp(.92rem, 1.12vw, 1.06rem);
+    font-weight: 750;
+    letter-spacing: -.015em;
+    color: var(--ink);
+  }
+  .mini-card p {
+    margin: 0;
+    font-size: clamp(.82rem, .94vw, .95rem);
+    line-height: 1.52;
+    color: var(--ink-soft);
+  }
+
+  /* ---------- 02 · The chain ---------- */
+  .chain-grid {
+    display: grid;
+    grid-template-columns: 1.1fr .9fr;
+    gap: clamp(12px, 1.5vw, 20px);
+    align-items: stretch;
+  }
+  .formula-card { padding: clamp(14px, 1.45vw, 20px) clamp(16px, 1.7vw, 23px); }
+  .formula-card > .label { display: block; margin-bottom: 9px; }
+  .equation { font-family: var(--mono); color: var(--ink); }
+  .eq-main {
+    margin-bottom: 10px;
+    font-size: clamp(.82rem, 1.08vw, 1.04rem);
+    font-weight: 600;
+    line-height: 1.8;
+  }
+  .eq-main span { display: block; white-space: nowrap; }
+  .eq-cont { padding-left: 1.6em; }
+  .eq-dh {
+    display: inline-block;
+    margin-bottom: 9px;
+    padding: 7px 11px;
+    border: 1px solid rgba(23, 100, 83, .18);
+    border-radius: 10px;
+    background: rgba(217, 242, 107, .5);
+    font-size: clamp(.8rem, 1.02vw, 1rem);
+    font-weight: 600;
+    line-height: 1.45;
+  }
+  .formula-card p {
+    margin: 0;
+    font-size: clamp(.78rem, .9vw, .92rem);
+    line-height: 1.5;
+    color: var(--ink-soft);
+  }
+  .matrix-card {
+    padding: clamp(14px, 1.45vw, 20px) clamp(16px, 1.7vw, 23px);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  .matrix-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 9px;
+  }
+  .matrix-title {
+    font-family: var(--mono);
+    font-size: clamp(.84rem, 1.02vw, .98rem);
+    font-weight: 700;
+    letter-spacing: -.01em;
+    color: var(--ink);
+  }
+  .matrix-cols {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr) 1.4fr;
+    gap: 4px;
+    margin: 0 14px 5px;
+    font-family: var(--mono);
+    font-size: .6rem;
+    font-weight: 600;
+    letter-spacing: .1em;
+    text-align: center;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .matrix-cols .rot { grid-column: span 3; color: var(--green-deep); }
+  .matrix-cols .pos { color: #9a4a1e; }
+  .matrix-shell { position: relative; padding: 0 11px; }
+  .matrix-shell::before,
+  .matrix-shell::after {
+    content: "";
+    position: absolute;
+    top: 3px; bottom: 3px;
+    width: 8px;
+    border: 2px solid var(--ink);
+    opacity: .72;
+  }
+  .matrix-shell::before { left: 0; border-right: 0; border-radius: 5px 0 0 5px; }
+  .matrix-shell::after { right: 0; border-left: 0; border-radius: 0 5px 5px 0; }
+  .matrix {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr) 1.4fr;
+    gap: 4px;
+  }
+  .mcell {
+    padding: clamp(4px, .56vw, 7px) 4px;
+    border-radius: 6px;
+    background: rgba(19, 37, 43, .055);
+    font-family: var(--mono);
+    font-size: clamp(.76rem, .98vw, .94rem);
+    text-align: center;
+    white-space: nowrap;
+    color: var(--ink-soft);
+  }
+  .mcell.rot {
+    background: rgba(23, 100, 83, .13);
+    color: var(--green-deep);
+    font-weight: 600;
+  }
+  .mcell.pos {
+    background: rgba(220, 122, 67, .18);
+    color: #8a4017;
+    font-weight: 700;
+  }
+  .mcell.zero { color: var(--muted); }
+  .matrix-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    margin-top: 10px;
+    font-size: clamp(.72rem, .84vw, .84rem);
+    color: var(--ink-soft);
+  }
+  .matrix-legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .swatch { width: 11px; height: 11px; border-radius: 3px; }
+  .swatch.rot { background: rgba(23, 100, 83, .3); }
+  .swatch.pos { background: rgba(220, 122, 67, .42); }
+  .chain-strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 6px 7px;
+    margin-top: clamp(10px, 1.25vw, 15px);
+    padding: 9px clamp(10px, 1.3vw, 16px);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: rgba(19, 37, 43, .05);
+  }
+  .chain-node {
+    padding: 5px 9px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: rgba(253, 251, 246, .88);
+    font-family: var(--mono);
+    font-size: clamp(.68rem, .83vw, .8rem);
+    font-weight: 600;
+    white-space: nowrap;
+    color: var(--ink);
+  }
+  .chain-node.base { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+  .chain-node.tool { background: var(--green-deep); border-color: var(--green-deep); color: #fff; }
+  .chain-op {
+    font-family: var(--mono);
+    font-size: clamp(.72rem, .86vw, .82rem);
+    font-weight: 600;
+    color: var(--muted);
+  }
+
+  /* ---------- 03 · Worked example ---------- */
+  .example-grid {
+    display: grid;
+    grid-template-columns: 1.04fr .96fr;
+    gap: clamp(12px, 1.7vw, 22px);
+    align-items: stretch;
+  }
+  .example-left,
+  .example-right {
+    display: flex;
+    flex-direction: column;
+    gap: clamp(9px, 1.15vw, 13px);
+    min-width: 0;
+  }
+  .q-card { padding: clamp(13px, 1.35vw, 17px) clamp(15px, 1.55vw, 21px); }
+  .q-card > .label { display: block; margin-bottom: 5px; }
+  .eq-q {
+    margin-bottom: 9px;
+    font-family: var(--mono);
+    font-size: clamp(.94rem, 1.38vw, 1.26rem);
+    font-weight: 600;
+    letter-spacing: -.025em;
+    color: var(--ink);
+    white-space: nowrap;
+  }
+  .joint-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+  .joint-chips span {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 5px;
+    padding: 3px 7px;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    background: rgba(19, 37, 43, .055);
+    font-family: var(--mono);
+    font-size: clamp(.68rem, .8vw, .78rem);
+    color: var(--ink);
+    white-space: nowrap;
+  }
+  .joint-chips i {
+    font-style: normal;
+    font-size: .72em;
+    letter-spacing: .04em;
+    color: var(--muted);
+  }
+  .matrix-card--result {
+    flex: 1;
+    gap: 8px;
+    justify-content: center;
+    padding: clamp(12px, 1.3vw, 17px) clamp(15px, 1.55vw, 21px);
+  }
+  .matrix--result { grid-template-columns: repeat(3, 1fr) 1.62fr; }
+  .matrix-card--result .matrix-cols { grid-template-columns: repeat(3, 1fr) 1.62fr; }
+  .matrix--result .mcell {
+    padding: clamp(4px, .5vw, 6px) 3px;
+    font-size: clamp(.74rem, .94vw, .9rem);
+  }
+  .result-card {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    padding: clamp(12px, 1.35vw, 17px) clamp(14px, 1.6vw, 20px);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: rgba(253, 251, 246, .86);
+    box-shadow: var(--shadow);
+  }
+  .result-icon {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 36px; height: 36px;
+    border-radius: 10px;
+    background: var(--green);
+    color: #fff;
+    font-family: var(--mono);
+    font-size: 1rem;
+    font-weight: 700;
+  }
+  .result-card--ori .result-icon { background: var(--orange); }
+  .result-card .label { display: block; margin-bottom: 2px; }
+  .result-card strong {
+    display: block;
+    font-family: var(--mono);
+    font-size: clamp(.88rem, 1.2vw, 1.1rem);
+    font-weight: 700;
+    letter-spacing: -.025em;
+    color: var(--ink);
+    white-space: nowrap;
+  }
+  .result-sub {
+    display: block;
+    margin-top: 2px;
+    font-size: clamp(.72rem, .84vw, .82rem);
+    color: var(--muted);
+  }
+  .callout {
+    display: flex;
+    align-items: flex-start;
+    gap: 11px;
+    margin-top: auto;
+    padding: clamp(11px, 1.2vw, 15px) clamp(13px, 1.45vw, 17px);
+    border: 1px solid rgba(196, 123, 42, .36);
+    border-radius: 14px;
+    background: rgba(240, 180, 90, .22);
+  }
+  .callout-tag {
+    flex: none;
+    margin-top: 1px;
+    padding: 3px 7px;
+    border-radius: 6px;
+    background: #b4621f;
+    color: #fff;
+    font-family: var(--mono);
+    font-size: .62rem;
+    font-weight: 700;
+    letter-spacing: .09em;
+    text-transform: uppercase;
+  }
+  .callout p {
+    margin: 0;
+    font-size: clamp(.78rem, .92vw, .92rem);
+    line-height: 1.5;
+    color: #5b3a18;
+  }
+
+  /* ---------- 04 · Team map ---------- */
+  .lede-line {
+    max-width: 780px;
+    margin: -2px 0 clamp(10px, 1.15vw, 14px);
+    font-size: clamp(.92rem, 1.15vw, 1.1rem);
+    line-height: 1.5;
+    color: var(--ink-soft);
+  }
+  .pipeline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 7px;
+    margin-bottom: clamp(10px, 1.2vw, 14px);
+  }
+  .pipe-node {
+    padding: 5px 9px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: rgba(253, 251, 246, .82);
+    font-family: var(--mono);
+    font-size: clamp(.66rem, .78vw, .76rem);
+    font-weight: 600;
+    white-space: nowrap;
+    color: var(--ink);
+  }
+  .pipe-node--main { background: var(--ink); border-color: var(--ink); color: var(--lime); }
+  .pipe-arrow { font-family: var(--mono); font-size: .8rem; color: var(--muted); }
+  .roles-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: clamp(9px, 1.1vw, 13px);
+  }
+  .role-card {
+    --role: var(--green);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: clamp(11px, 1.25vw, 16px) clamp(13px, 1.5vw, 19px);
+    border: 1px solid var(--line);
+    border-top: 3px solid var(--role);
+    border-radius: 15px;
+    background: rgba(253, 251, 246, .87);
+    box-shadow: var(--shadow);
+  }
+  .role-card--1 { --role: #2b7b5d; }
+  .role-card--2 { --role: #2b7780; }
+  .role-card--3 { --role: #c4702d; }
+  .role-card--4 { --role: #b2533f; }
+  .role-head { display: flex; align-items: center; gap: 10px; }
+  .role-icon {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 34px; height: 34px;
+    border-radius: 10px;
+    background: rgba(19, 37, 43, .055);
+    color: var(--role);
+  }
+  .role-icon svg { width: 20px; height: 20px; }
+  .role-label {
+    display: block;
+    font-family: var(--mono);
+    font-size: clamp(.61rem, .72vw, .69rem);
+    font-weight: 700;
+    letter-spacing: .075em;
+    line-height: 1.3;
+    text-transform: uppercase;
+    color: var(--role);
+  }
+  .role-head h3 {
+    margin: 1px 0 0;
+    font-size: clamp(.94rem, 1.18vw, 1.1rem);
+    font-weight: 750;
+    letter-spacing: -.015em;
+    line-height: 1.2;
+    color: var(--ink);
+  }
+  .role-card p {
+    flex: 1;
+    margin: 0;
+    font-size: clamp(.8rem, .94vw, .93rem);
+    line-height: 1.48;
+    color: var(--ink-soft);
+  }
+  .role-foot { display: flex; flex-wrap: wrap; gap: 5px; }
+  .chip {
+    padding: 2px 6px;
+    border: 1px solid rgba(19, 37, 43, .08);
+    border-radius: 6px;
+    background: rgba(19, 37, 43, .055);
+    font-family: var(--mono);
+    font-size: clamp(.62rem, .72vw, .69rem);
+    color: var(--ink-soft);
+    white-space: nowrap;
+  }
+
+  /* ---------- 05 · Verification ---------- */
+  .verify-grid {
+    display: grid;
+    grid-template-columns: 1.15fr .85fr;
+    gap: clamp(12px, 1.6vw, 22px);
+    align-items: stretch;
+  }
+  .verify-left {
+    display: flex;
+    flex-direction: column;
+    gap: clamp(10px, 1.2vw, 14px);
+    min-width: 0;
+  }
+  .dual-flow {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    padding: clamp(13px, 1.35vw, 18px) clamp(14px, 1.55vw, 20px);
+  }
+  .path-row { display: flex; align-items: center; gap: 11px; }
+  .path-tag {
+    flex: none;
+    width: 105px;
+    padding: 4px 5px;
+    border-radius: 7px;
+    background: rgba(23, 100, 83, .13);
+    color: var(--green-deep);
+    font-family: var(--mono);
+    font-size: clamp(.6rem, .7vw, .67rem);
+    font-weight: 700;
+    letter-spacing: .06em;
+    text-align: center;
+    text-transform: uppercase;
+  }
+  .path-tag--alt { background: rgba(220, 122, 67, .17); color: #8a4017; }
+  .path-code {
+    font-family: var(--mono);
+    font-size: clamp(.76rem, .9vw, .89rem);
+    color: var(--ink-soft);
+    white-space: nowrap;
+  }
+  .path-code b { color: var(--ink); font-weight: 700; }
+  .compare-row {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    margin-top: 3px;
+    padding-top: 9px;
+    border-top: 1px dashed var(--line-strong);
+    font-family: var(--mono);
+    font-size: clamp(.72rem, .85vw, .83rem);
+    color: var(--ink-soft);
+  }
+  .compare-row > span {
+    flex: none;
+    width: 105px;
+    padding: 4px 0;
+    border: 1px dashed var(--line-strong);
+    border-radius: 7px;
+    font-size: .58rem;
+    letter-spacing: .08em;
+    text-align: center;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .compare-row b { color: var(--green-deep); }
+  .check-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .check-list li {
+    position: relative;
+    padding-left: 25px;
+    font-size: clamp(.82rem, .96vw, .95rem);
+    line-height: 1.48;
+    color: var(--ink-soft);
+  }
+  .check-list li::before {
+    content: "✓";
+    position: absolute;
+    left: 0; top: .2em;
+    width: 16px; height: 16px;
+    border-radius: 50%;
+    background: var(--green);
+    color: #fff;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 16px;
+    text-align: center;
+  }
+  .check-list b { color: var(--ink); }
+  .metric-card {
+    position: relative;
+    overflow: hidden;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: clamp(17px, 1.9vw, 26px);
+    border-radius: 18px;
+    background:
+      radial-gradient(380px 300px at 100% 0%, rgba(217, 242, 107, .17), transparent 65%),
+      var(--dark);
+    color: var(--on-dark);
+    box-shadow: 0 24px 46px -30px rgba(14, 27, 26, .85);
+  }
+  .metric-card > .label { display: block; margin-bottom: 10px; color: var(--lime); }
+  .metric {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 3px 11px;
+    padding: 10px 0;
+    border-bottom: 1px solid rgba(242, 241, 232, .13);
+  }
+  .metric strong {
+    font-family: var(--mono);
+    font-size: clamp(1.9rem, 3.3vw, 3.05rem);
+    line-height: 1;
+    letter-spacing: -.055em;
+    color: var(--on-dark);
+  }
+  .metric:first-of-type strong { color: var(--lime); }
+  .metric span {
+    font-size: clamp(.78rem, .93vw, .92rem);
+    color: var(--on-dark-muted);
+  }
+  .metric-configs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: 12px;
+  }
+  .metric-configs .mc-label {
+    flex-basis: 100%;
+    margin-bottom: 1px;
+    font-family: var(--mono);
+    font-size: .6rem;
+    font-weight: 600;
+    letter-spacing: .11em;
+    text-transform: uppercase;
+    color: #88a29d;
+  }
+  .metric-configs span:not(.mc-label) {
+    padding: 3px 6px;
+    border: 1px solid rgba(242, 241, 232, .18);
+    border-radius: 6px;
+    font-family: var(--mono);
+    font-size: clamp(.62rem, .73vw, .7rem);
+    color: var(--on-dark-muted);
+    white-space: nowrap;
+  }
+
+  /* ---------- 06 · Code map ---------- */
+  .code-grid {
+    display: grid;
+    grid-template-columns: 1.06fr .94fr;
+    gap: clamp(12px, 1.6vw, 22px);
+    align-items: stretch;
+  }
+  .file-table {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: clamp(7px, .85vw, 11px) clamp(9px, 1.15vw, 14px);
+    min-width: 0;
+  }
+  .file-row {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    gap: clamp(10px, 1.2vw, 18px);
+    padding: clamp(7px, .82vw, 10px) 7px;
+    border-bottom: 1px solid var(--line);
+  }
+  .file-row:last-child { border-bottom: 0; }
+  .file-row code {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    font-size: clamp(.71rem, .85vw, .82rem);
+    font-weight: 700;
+    color: var(--green-deep);
+    white-space: nowrap;
+  }
+  .file-row > span {
+    font-size: clamp(.76rem, .9vw, .89rem);
+    line-height: 1.35;
+    color: var(--ink-soft);
+  }
+  .run-col {
+    display: flex;
+    flex-direction: column;
+    gap: clamp(9px, 1.15vw, 13px);
+    min-width: 0;
+  }
+  .terminal {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border-radius: 16px;
+    background: var(--dark);
+    box-shadow: 0 22px 42px -30px rgba(14, 27, 26, .8);
+  }
+  .terminal-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 13px;
+    border-bottom: 1px solid rgba(242, 241, 232, .1);
+    font-family: var(--mono);
+    font-size: clamp(.62rem, .72vw, .7rem);
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--on-dark-muted);
+  }
+  .term-dot { width: 8px; height: 8px; border-radius: 50%; background: #435b57; }
+  .term-dot:nth-child(1) { background: #d36d54; }
+  .term-dot:nth-child(2) { background: #e2b055; }
+  .term-dot:nth-child(3) { background: #6ba877; margin-right: 6px; }
+  .terminal pre {
+    margin: 0;
+    padding: clamp(10px, 1.2vw, 15px) clamp(12px, 1.4vw, 18px);
+    overflow-x: auto;
+    font-family: var(--mono);
+    font-size: clamp(.73rem, .88vw, .86rem);
+    line-height: 1.65;
+    white-space: pre;
+    color: var(--on-dark);
+  }
+  .terminal .c { color: #86a19b; }
+  .terminal pre code,
+  .snippet-card pre code {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    white-space: pre;
+  }
+  .snippet-card {
+    padding: clamp(11px, 1.25vw, 15px) clamp(13px, 1.45vw, 18px);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: rgba(253, 251, 246, .86);
+    box-shadow: var(--shadow);
+  }
+  .snippet-card > .label { display: block; margin-bottom: 7px; }
+  .snippet-card pre {
+    margin: 0;
+    overflow-x: auto;
+    font-family: var(--mono);
+    font-size: clamp(.7rem, .85vw, .82rem);
+    line-height: 1.62;
+    white-space: pre;
+    color: var(--ink);
+  }
+  .snippet-card .k { color: var(--green-deep); font-weight: 700; }
+  .snippet-card .c { color: #6d807d; }
+
+  /* ---------- 07 · Wrap-up ---------- */
+  .close-grid {
+    display: grid;
+    grid-template-columns: 1.06fr .94fr;
+    align-items: center;
+    gap: clamp(20px, 3vw, 54px);
+    width: 100%;
+  }
+  .close-copy h2 { margin-bottom: clamp(14px, 1.7vw, 22px); }
+  .takeaways {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: clamp(11px, 1.45vw, 17px);
+  }
+  .takeaways li { display: flex; align-items: flex-start; gap: 13px; }
+  .takeaways .num {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 31px; height: 31px;
+    border: 1px solid rgba(217, 242, 107, .36);
+    border-radius: 9px;
+    background: rgba(217, 242, 107, .07);
+    color: var(--lime);
+    font-family: var(--mono);
+    font-size: .7rem;
+    font-weight: 700;
+  }
+  .takeaways h3 {
+    margin: 1px 0 4px;
+    font-size: clamp(.96rem, 1.3vw, 1.2rem);
+    font-weight: 700;
+    letter-spacing: -.02em;
+    color: var(--on-dark);
+  }
+  .takeaways p {
+    max-width: 510px;
+    margin: 0;
+    font-size: clamp(.8rem, .95vw, .94rem);
+    line-height: 1.5;
+    color: var(--on-dark-muted);
+  }
+  .recap-card {
+    position: relative;
+    overflow: hidden;
+    padding: clamp(20px, 2.5vw, 32px);
+    border: 1px solid rgba(217, 242, 107, .28);
+    border-radius: 22px;
+    background: rgba(22, 42, 40, .84);
+    box-shadow: 0 30px 70px -35px rgba(0, 0, 0, .8);
+  }
+  .recap-card::after {
+    content: "";
+    position: absolute;
+    top: -80px; right: -70px;
+    width: 220px; height: 220px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(217, 242, 107, .22), transparent 68%);
+    pointer-events: none;
+  }
+  .recap-card > .label { position: relative; display: block; margin-bottom: 14px; color: var(--lime); }
+  .recap-eq {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 9px 11px;
+    margin-bottom: 14px;
+    padding: 16px 10px;
+    border-top: 1px solid rgba(242, 241, 232, .12);
+    border-bottom: 1px solid rgba(242, 241, 232, .12);
+    font-family: var(--mono);
+    font-size: clamp(1.02rem, 1.62vw, 1.48rem);
+    font-weight: 600;
+    color: var(--on-dark);
+  }
+  .recap-eq b {
+    padding: 3px 9px;
+    border-radius: 8px;
+    background: var(--lime);
+    color: var(--ink);
+    font-weight: 700;
+  }
+  .recap-eq .arr { color: var(--lime); }
+  .recap-split {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 9px;
+  }
+  .recap-split div {
+    padding: 10px 12px;
+    border: 1px solid rgba(242, 241, 232, .09);
+    border-radius: 12px;
+    background: rgba(242, 241, 232, .055);
+  }
+  .recap-split span {
+    display: block;
+    margin-bottom: 3px;
+    font-family: var(--mono);
+    font-size: .6rem;
+    font-weight: 600;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: var(--on-dark-muted);
+  }
+  .recap-split b {
+    font-family: var(--mono);
+    font-size: clamp(.76rem, .92vw, .92rem);
+    font-weight: 600;
+    color: var(--on-dark);
+  }
+  .recap-foot {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin-top: 14px;
+    font-size: clamp(.78rem, .92vw, .92rem);
+    color: var(--on-dark-muted);
+  }
+  .recap-foot::before {
+    content: "";
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--lime);
+    box-shadow: 0 0 0 4px rgba(217, 242, 107, .14);
+  }
+
+  /* ---------- Bottom navigation ---------- */
+  .controls {
+    position: relative;
+    z-index: 20;
+    height: 56px;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 16px;
+    padding: 0 22px;
+    border-top: 1px solid rgba(255, 255, 255, .06);
+    background: #0b1514;
+    color: #dbe7e1;
+  }
+  .controls-left {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 12px;
+    letter-spacing: .02em;
+    color: #84a09a;
+    white-space: nowrap;
+  }
+  .controls-left kbd {
+    display: inline-grid;
+    place-items: center;
+    min-width: 21px;
+    height: 21px;
+    padding: 0 5px;
+    border: 1px solid rgba(255, 255, 255, .14);
+    border-radius: 5px;
+    background: rgba(255, 255, 255, .04);
+    font-family: var(--mono);
+    font-size: 10px;
+    color: #b8cbc6;
+  }
+  .controls-left .sep { margin: 0 5px; color: #46615c; }
+  .controls-center { display: flex; align-items: center; gap: 11px; }
+  .ctrl {
+    display: inline-grid;
+    place-items: center;
+    width: 34px; height: 34px;
+    padding: 0;
+    border: 1px solid rgba(255, 255, 255, .16);
+    border-radius: 50%;
+    background: transparent;
+    color: #e3ede8;
+    cursor: pointer;
+    transition: border-color .2s ease, background .2s ease, color .2s ease, opacity .2s ease;
+  }
+  .ctrl svg { width: 16px; height: 16px; }
+  .ctrl:hover:not(:disabled) {
+    border-color: rgba(217, 242, 107, .65);
+    background: rgba(217, 242, 107, .1);
+    color: var(--lime);
+  }
+  .ctrl:disabled { opacity: .28; cursor: default; }
+  .counter {
+    min-width: 72px;
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: .08em;
+    text-align: center;
+    color: #7e9993;
+  }
+  .counter #current { color: var(--on-dark); font-weight: 700; }
+  .counter .slash { margin: 0 4px; color: #4c6661; }
+  .dots { display: flex; align-items: center; gap: 2px; }
+  .dot {
+    position: relative;
+    width: 18px; height: 28px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+    transition: width .25s ease;
+  }
+  .dot::before {
+    content: "";
+    position: absolute;
+    top: 50%; left: 50%;
+    width: 6px; height: 6px;
+    border-radius: 99px;
+    background: #526b66;
+    transform: translate(-50%, -50%);
+    transition: width .25s ease, background .25s ease;
+  }
+  .dot:hover::before { background: #9bb3ad; }
+  .dot.is-active { width: 28px; }
+  .dot.is-active::before { width: 22px; background: var(--lime); }
+  .controls-right { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+  .lang-link { text-decoration: none; }
+  .fs-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 34px;
+    padding: 0 12px;
+    border: 1px solid rgba(255, 255, 255, .16);
+    border-radius: 99px;
+    background: transparent;
+    color: #c5d6d1;
+    font-size: 12px;
+    letter-spacing: .02em;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: border-color .2s ease, background .2s ease, color .2s ease;
+  }
+  .fs-btn svg { width: 14px; height: 14px; }
+  .fs-btn:hover {
+    border-color: rgba(217, 242, 107, .65);
+    background: rgba(217, 242, 107, .1);
+    color: var(--lime);
+  }
+  .ctrl:focus-visible,
+  .fs-btn:focus-visible,
+  .dot:focus-visible {
+    outline: 2px solid var(--lime);
+    outline-offset: 2px;
+  }
+  .dot:focus-visible { outline-offset: -2px; border-radius: 6px; }
+
+  /* ---------- Responsive ---------- */
+  @media screen and (max-width: 1080px) {
+    .controls-left { visibility: hidden; }
+    .controls { grid-template-columns: 1fr auto 1fr; }
+  }
+  @media screen and (max-width: 900px) {
+    body { overflow: auto; }
+    .deck { height: calc(100dvh - 56px); }
+    .slide { overflow-y: auto; padding: 20px 18px 24px; }
+    .wrap { height: auto; min-height: 100%; }
+    .slide-body { justify-content: flex-start; padding-top: 16px; }
+    .slide-head { align-items: flex-start; }
+    .slide-tag { display: none; }
+    h2 { margin-top: 10px; }
+    .title-grid,
+    .chain-grid,
+    .example-grid,
+    .verify-grid,
+    .code-grid,
+    .close-grid { grid-template-columns: 1fr; }
+    .title-grid { align-content: start; padding-top: 8px; }
+    .hero-art { display: none; }
+    .title-copy h1 { font-size: clamp(2.8rem, 14vw, 4.2rem); }
+    .title-foot { margin-top: 22px; }
+    .flow { grid-template-columns: 1fr; }
+    .flow-arrow { flex-direction: row; min-width: 0; padding: 2px 0; }
+    .flow-arrow svg { transform: rotate(90deg); width: 36px; }
+    .two-col,
+    .roles-grid { grid-template-columns: 1fr; }
+    .chain-strip { justify-content: flex-start; }
+    .eq-main span { white-space: normal; }
+    .eq-cont { padding-left: 0; }
+    .flow-formula,
+    .eq-q { white-space: normal; }
+    .path-code { white-space: normal; }
+    .result-card strong { white-space: normal; }
+    .callout { margin-top: 4px; }
+    .controls { padding: 0 10px; gap: 6px; grid-template-columns: auto 1fr auto; }
+    .controls-left { display: none; }
+    .controls-center { gap: 5px; justify-content: center; }
+    .dots { display: none; }
+    .counter { min-width: 56px; }
+    .fs-btn { width: 34px; padding: 0; justify-content: center; }
+    .fs-btn span { display: none; }
+    .lang-link { display: none; }
+    .close-grid { gap: 22px; }
+  }
+  @media screen and (max-height: 620px) and (min-width: 901px) {
+    .slide { padding-top: 18px; padding-bottom: 16px; }
+    h2 { margin-top: 6px; margin-bottom: 10px; }
+    .flow-formula { margin-bottom: 5px; }
+    .two-col { margin-top: 10px; }
+    .chain-strip { margin-top: 8px; padding-top: 6px; padding-bottom: 6px; }
+    .controls { height: 48px; }
+    .deck { height: calc(100dvh - 48px); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      transition-duration: .001ms !important;
+      animation-duration: .001ms !important;
+    }
+    .reveal { opacity: 1; transform: none; }
+  }
+
+  /* ---------- Print (one 16:9 slide per page) ---------- */
+  @page { size: 13.333in 7.5in; margin: 0; }
+  @media print {
+    html, body {
+      width: auto;
+      height: auto;
+      overflow: visible;
+      background: #fff;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .progress, .controls { display: none !important; }
+    .deck { height: auto; overflow: visible; background: none; }
+    .slide {
+      position: relative;
+      inset: auto;
+      display: flex !important;
+      width: 13.333in;
+      height: 7.5in;
+      opacity: 1 !important;
+      visibility: visible !important;
+      pointer-events: auto !important;
+      transform: none !important;
+      overflow: hidden;
+      break-after: page;
+      page-break-after: always;
+    }
+    .slide:last-child { break-after: auto; page-break-after: auto; }
+    .reveal { opacity: 1 !important; transform: none !important; transition: none !important; }
+  }
+
+</style>
+</head>
+<body>
+<div class="progress" aria-hidden="true"><span id="progressBar"></span></div>
+
+<main class="deck" id="deck">
+
+  <!-- 00 · Title -->
+  <section class="slide slide--dark slide--title is-active" id="title" data-title="Forward Kinematics" aria-hidden="false">
+    <div class="title-grid">
+      <div class="title-copy">
+        <span class="eyebrow reveal">UR5 Virtual Teleoperation · Team primer</span>
+        <h1 class="reveal" style="--d:70ms">Forward<br><span class="lime">Kinematics</span></h1>
+        <p class="lede reveal" style="--d:140ms">Six joints move. FK tells us exactly where the tool ends up — and every role on the team relies on that single answer.</p>
+        <div class="title-facts reveal" style="--d:210ms">
+          <div><strong>6</strong><span>joint angles in</span></div>
+          <div><strong>1</strong><span>tool pose out</span></div>
+          <div><strong>4</strong><span>roles connected</span></div>
+        </div>
+      </div>
+
+      <div class="hero-art reveal" style="--d:160ms" aria-hidden="true">
+        <svg viewBox="0 0 560 520" role="presentation">
+          <defs>
+            <linearGradient id="armA" x1="0" y1="1" x2="1" y2="0">
+              <stop offset="0" stop-color="#9bb8ae"/>
+              <stop offset="1" stop-color="#eef1e6"/>
+            </linearGradient>
+            <linearGradient id="armB" x1="0" y1="1" x2="1" y2="0">
+              <stop offset="0" stop-color="#819f98"/>
+              <stop offset="1" stop-color="#d6e2da"/>
+            </linearGradient>
+            <radialGradient id="toolGlow" cx="50%" cy="50%" r="50%">
+              <stop offset="0" stop-color="#d9f26b" stop-opacity=".4"/>
+              <stop offset="1" stop-color="#d9f26b" stop-opacity="0"/>
+            </radialGradient>
+            <pattern id="hatch" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+              <line x1="0" y1="0" x2="0" y2="10" stroke="rgba(242,241,232,.22)" stroke-width="1.4"/>
+            </pattern>
+          </defs>
+
+          <!-- backdrop -->
+          <g fill="none" stroke="rgba(242,241,232,.07)" stroke-width="1">
+            <circle cx="290" cy="262" r="186"/>
+            <circle cx="290" cy="262" r="246" stroke-dasharray="3 8"/>
+          </g>
+          <path d="M356 96 A 118 118 0 0 1 430 132" fill="none" stroke="rgba(217,242,107,.55)" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="5 7"/>
+          <path d="M430 132 l-11 -1 M430 132 l-4 -10" fill="none" stroke="rgba(217,242,107,.75)" stroke-width="1.6" stroke-linecap="round"/>
+
+          <!-- ground -->
+          <path d="M52 462 H330" stroke="rgba(242,241,232,.3)" stroke-width="1.5"/>
+          <rect x="55" y="463" width="272" height="11" fill="url(#hatch)" opacity=".7"/>
+
+          <!-- base -->
+          <rect x="126" y="424" width="132" height="37" rx="10" fill="#1a3330" stroke="rgba(242,241,232,.28)" stroke-width="1.5"/>
+          <rect x="159" y="378" width="66" height="50" rx="9" fill="url(#armB)" stroke="rgba(14,27,26,.4)" stroke-width="1.5"/>
+          <ellipse cx="192" cy="404" rx="42" ry="7" fill="#0e1b1a" opacity=".35"/>
+
+          <!-- arm links -->
+          <path d="M192 354 L282 178" stroke="url(#armA)" stroke-width="32" stroke-linecap="round"/>
+          <path d="M282 178 L406 262" stroke="url(#armB)" stroke-width="26" stroke-linecap="round"/>
+          <path d="M406 262 L454 222" stroke="#c3d6ce" stroke-width="17" stroke-linecap="round"/>
+          <path d="M454 222 L486 185" stroke="#a9c4ba" stroke-width="12" stroke-linecap="round"/>
+          <path d="M486 185 L524 130" stroke="#d9f26b" stroke-width="8" stroke-linecap="round"/>
+
+          <!-- joints -->
+          <circle cx="192" cy="404" r="13" fill="#0e1b1a" stroke="#d9f26b" stroke-width="3"/>
+          <circle cx="192" cy="404" r="3.6" fill="#d9f26b"/>
+          <circle cx="192" cy="354" r="17" fill="#0e1b1a" stroke="#f2f1e8" stroke-width="3.5"/>
+          <circle cx="192" cy="354" r="5" fill="#d9f26b"/>
+          <circle cx="282" cy="178" r="17" fill="#0e1b1a" stroke="#f2f1e8" stroke-width="3.5"/>
+          <circle cx="282" cy="178" r="5" fill="#d9f26b"/>
+          <circle cx="406" cy="262" r="13.5" fill="#0e1b1a" stroke="#f2f1e8" stroke-width="3"/>
+          <circle cx="406" cy="262" r="4" fill="#d9f26b"/>
+          <circle cx="454" cy="222" r="10.5" fill="#0e1b1a" stroke="#f2f1e8" stroke-width="3"/>
+          <circle cx="454" cy="222" r="3.2" fill="#d9f26b"/>
+          <circle cx="486" cy="185" r="8.5" fill="#0e1b1a" stroke="#f2f1e8" stroke-width="2.5"/>
+          <circle cx="486" cy="185" r="2.8" fill="#d9f26b"/>
+
+          <!-- tool frame -->
+          <circle cx="526" cy="130" r="40" fill="url(#toolGlow)"/>
+          <g fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M527 132 L552 112" stroke="#d9f26b"/>
+            <path d="M552 112 l-9 1 M552 112 l-1 -9" stroke="#d9f26b"/>
+            <path d="M526 132 L505 104" stroke="#f0b45a"/>
+            <path d="M505 104 l8 3 M505 104 l2 8" stroke="#f0b45a"/>
+          </g>
+          <text class="axis-label" x="555" y="101" fill="#d9f26b">x</text>
+          <text class="axis-label" x="485" y="101" fill="#f0b45a">y</text>
+          <circle cx="526" cy="130" r="6" fill="#d9f26b" stroke="#0e1b1a" stroke-width="2"/>
+
+          <!-- labels -->
+          <g>
+            <g transform="translate(86 390)"><rect width="38" height="22" rx="6" fill="#0e1b1a" stroke="rgba(242,241,232,.18)"/><text x="19" y="15" text-anchor="middle">J1</text></g>
+            <g transform="translate(130 334)"><rect width="38" height="22" rx="6" fill="#0e1b1a" stroke="rgba(242,241,232,.18)"/><text x="19" y="15" text-anchor="middle">J2</text></g>
+            <g transform="translate(302 154)"><rect width="38" height="22" rx="6" fill="#0e1b1a" stroke="rgba(242,241,232,.18)"/><text x="19" y="15" text-anchor="middle">J3</text></g>
+            <g transform="translate(393 286)"><rect width="38" height="22" rx="6" fill="#0e1b1a" stroke="rgba(242,241,232,.18)"/><text x="19" y="15" text-anchor="middle">J4</text></g>
+            <g transform="translate(449 264)"><rect width="38" height="22" rx="6" fill="#0e1b1a" stroke="rgba(242,241,232,.18)"/><text x="19" y="15" text-anchor="middle">J5</text></g>
+            <g transform="translate(430 154)"><rect width="38" height="22" rx="6" fill="#0e1b1a" stroke="rgba(242,241,232,.18)"/><text x="19" y="15" text-anchor="middle">J6</text></g>
+            <g transform="translate(458 60)"><rect width="58" height="22" rx="6" fill="#176453" stroke="rgba(217,242,107,.4)"/><text x="29" y="15" text-anchor="middle" fill="#f2f1e8">tool0</text></g>
+            <g transform="translate(122 482)"><rect width="76" height="22" rx="6" fill="#162a28" stroke="rgba(242,241,232,.18)"/><text x="38" y="15" text-anchor="middle" fill="#a3b9b4">base_link</text></g>
+          </g>
+
+          <!-- small caption -->
+          <circle cx="45" cy="41" r="3.6" fill="#d9f26b"/>
+          <text class="hero-note" x="57" y="45">6 joints · 1 chain · 1 pose</text>
+        </svg>
+      </div>
+    </div>
+    <footer class="title-foot">
+      <span>Simple · Short · One shared model</span>
+      <span class="mono">T<sub>base→tool</sub> = FK(q)</span>
+    </footer>
+  </section>
+
+  <!-- 01 · The idea -->
+  <section class="slide slide--paper" id="idea" data-title="The idea" aria-hidden="true">
+    <div class="wrap">
+      <header class="slide-head">
+        <span class="kicker"><span class="kicker-num">01</span> The idea</span>
+        <span class="slide-tag">UR5 · Forward Kinematics</span>
+      </header>
+      <div class="slide-body">
+        <h2 class="reveal">Joint angles go in.<br><span class="hl">A tool pose comes out.</span></h2>
+
+        <div class="flow reveal" style="--d:70ms">
+          <div class="flow-box flow-box--in">
+            <span class="flow-label">Input · we know it</span>
+            <div class="flow-formula">q = (q<sub>1</sub>, q<sub>2</sub>, q<sub>3</sub>, q<sub>4</sub>, q<sub>5</sub>, q<sub>6</sub>)</div>
+            <p>Six joint angles in radians, in UR5 model order.</p>
+          </div>
+          <div class="flow-arrow" aria-hidden="true">
+            <span class="flow-op">FK</span>
+            <svg viewBox="0 0 56 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 11 H51"/><path d="M43 4 L52 11 L43 18"/>
+            </svg>
+          </div>
+          <div class="flow-box flow-box--out">
+            <span class="flow-label">Output · we compute it</span>
+            <div class="flow-formula">T<sub>base→tool</sub> → (p, R)</div>
+            <ul class="flow-list">
+              <li><span><b>p</b> — position in metres</span></li>
+              <li><span><b>R</b> — orientation, read as a unit quaternion (qx, qy, qz, qw)</span></li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="two-col reveal" style="--d:140ms">
+          <article class="mini-card mini-card--fk">
+            <div class="mini-head"><span class="mini-tag">FK</span><h3>A fixed calculation, not a search</h3></div>
+            <p><code>q → T</code> — multiply the chain and read the answer. That is all this deck is about.</p>
+          </article>
+          <article class="mini-card">
+            <div class="mini-head"><span class="mini-tag mini-tag--ghost">IK</span><h3>The reverse question</h3></div>
+            <p><code>T → q</code> — find joint angles that reach a target pose. FK becomes the check inside the solver loop.</p>
+          </article>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 02 · The chain -->
+  <section class="slide slide--paper" id="chain" data-title="How the chain works" aria-hidden="true">
+    <div class="wrap">
+      <header class="slide-head">
+        <span class="kicker"><span class="kicker-num">02</span> The chain</span>
+        <span class="slide-tag">UR5 · Forward Kinematics</span>
+      </header>
+      <div class="slide-body">
+        <h2 class="reveal">Six joints, six transforms.<br><span class="hl">Multiply along one chain.</span></h2>
+
+        <div class="chain-grid reveal" style="--d:70ms">
+          <div class="formula-card card">
+            <span class="label">Start at base_link · finish at tool0</span>
+            <div class="equation eq-main">
+              <span>T<sub>base→tool</sub> = T<sub>base</sub> · A<sub>1</sub>(q<sub>1</sub>) · A<sub>2</sub>(q<sub>2</sub>) · A<sub>3</sub>(q<sub>3</sub>)</span>
+              <span class="eq-cont">· A<sub>4</sub>(q<sub>4</sub>) · A<sub>5</sub>(q<sub>5</sub>) · A<sub>6</sub>(q<sub>6</sub>) · T<sub>tool</sub></span>
+            </div>
+            <div class="equation eq-dh">A<sub>i</sub>(q<sub>i</sub>) = R<sub>z</sub>(q<sub>i</sub>) · T<sub>z</sub>(d<sub>i</sub>) · T<sub>x</sub>(a<sub>i</sub>) · R<sub>x</sub>(α<sub>i</sub>)</div>
+            <p>Each row of <code>UR5_DH_PARAMETERS</code> gives <code>a, α, d</code>; only q<sub>i</sub> changes at runtime.</p>
+          </div>
+
+          <div class="matrix-card card">
+            <div class="matrix-head">
+              <span class="matrix-title">T<sub>base→tool</sub></span>
+              <span class="label">4 × 4 homogeneous transform</span>
+            </div>
+            <div class="matrix-cols" aria-hidden="true">
+              <span class="rot">orientation · R</span>
+              <span class="pos">position · p</span>
+            </div>
+            <div class="matrix-shell">
+              <div class="matrix" role="img" aria-label="A 4 by 4 homogeneous transform with a 3 by 3 rotation block R and a 3 by 1 position column p.">
+                <span class="mcell rot">r<sub>11</sub></span><span class="mcell rot">r<sub>12</sub></span><span class="mcell rot">r<sub>13</sub></span><span class="mcell pos">p<sub>x</sub></span>
+                <span class="mcell rot">r<sub>21</sub></span><span class="mcell rot">r<sub>22</sub></span><span class="mcell rot">r<sub>23</sub></span><span class="mcell pos">p<sub>y</sub></span>
+                <span class="mcell rot">r<sub>31</sub></span><span class="mcell rot">r<sub>32</sub></span><span class="mcell rot">r<sub>33</sub></span><span class="mcell pos">p<sub>z</sub></span>
+                <span class="mcell zero">0</span><span class="mcell zero">0</span><span class="mcell zero">0</span><span class="mcell zero">1</span>
+              </div>
+            </div>
+            <div class="matrix-legend">
+              <span><i class="swatch rot"></i> R → quaternion</span>
+              <span><i class="swatch pos"></i> p → metres</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="chain-strip reveal" style="--d:140ms" aria-label="Transform chain from base to tool">
+          <span class="chain-node base">T<sub>base</sub></span><span class="chain-op">×</span>
+          <span class="chain-node">A<sub>1</sub>(q<sub>1</sub>)</span><span class="chain-op">×</span>
+          <span class="chain-node">A<sub>2</sub>(q<sub>2</sub>)</span><span class="chain-op">×</span>
+          <span class="chain-node">A<sub>3</sub>(q<sub>3</sub>)</span><span class="chain-op">×</span>
+          <span class="chain-node">A<sub>4</sub>(q<sub>4</sub>)</span><span class="chain-op">×</span>
+          <span class="chain-node">A<sub>5</sub>(q<sub>5</sub>)</span><span class="chain-op">×</span>
+          <span class="chain-node">A<sub>6</sub>(q<sub>6</sub>)</span><span class="chain-op">×</span>
+          <span class="chain-node tool">T<sub>tool</sub></span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 03 · Worked example -->
+  <section class="slide slide--paper" id="example" data-title="Home pose example" aria-hidden="true">
+    <div class="wrap">
+      <header class="slide-head">
+        <span class="kicker"><span class="kicker-num">03</span> Worked example</span>
+        <span class="slide-tag">UR5 · Forward Kinematics</span>
+      </header>
+      <div class="slide-body">
+        <h2 class="reveal">Home pose, checked by hand.<br><span class="hl">Numbers straight from the code.</span></h2>
+
+        <div class="example-grid">
+          <div class="example-left">
+            <div class="q-card card reveal" style="--d:70ms">
+              <span class="label">Input · UR5_HOME_JOINTS</span>
+              <div class="eq-q">q<sub>home</sub> = (0, −π/2, 0, −π/2, 0, 0) rad</div>
+              <div class="joint-chips" aria-label="Home joint angles">
+                <span><i>J1</i> 0</span>
+                <span><i>J2</i> −π/2</span>
+                <span><i>J3</i> 0</span>
+                <span><i>J4</i> −π/2</span>
+                <span><i>J5</i> 0</span>
+                <span><i>J6</i> 0</span>
+              </div>
+            </div>
+
+            <div class="matrix-card card matrix-card--result reveal" style="--d:130ms">
+              <div class="matrix-head">
+                <span class="matrix-title">T<sub>base→tool</sub></span>
+                <span class="label">result · 4 × 4</span>
+              </div>
+              <div class="matrix-cols" aria-hidden="true">
+                <span class="rot">rotation · R</span>
+                <span class="pos">position · p</span>
+              </div>
+              <div class="matrix-shell">
+                <div class="matrix matrix--result" role="img" aria-label="Home transform matrix: rotation block rows 1 0 0; 0 0 1; 0 minus 1 0 and position column 0.00000, 0.19145, 1.00106.">
+                  <span class="mcell rot">1</span><span class="mcell rot">0</span><span class="mcell rot">0</span><span class="mcell pos">0.00000</span>
+                  <span class="mcell rot">0</span><span class="mcell rot">0</span><span class="mcell rot">1</span><span class="mcell pos">0.19145</span>
+                  <span class="mcell rot">0</span><span class="mcell rot">−1</span><span class="mcell rot">0</span><span class="mcell pos">1.00106</span>
+                  <span class="mcell zero">0</span><span class="mcell zero">0</span><span class="mcell zero">0</span><span class="mcell zero">1</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="example-right">
+            <div class="result-card reveal" style="--d:110ms">
+              <span class="result-icon" aria-hidden="true">p</span>
+              <div>
+                <span class="label">Position · metres</span>
+                <strong>(0.000, 0.191, 1.001) m</strong>
+              </div>
+            </div>
+
+            <div class="result-card result-card--ori reveal" style="--d:170ms">
+              <span class="result-icon" aria-hidden="true">q</span>
+              <div>
+                <span class="label">Orientation · unit quaternion (qx, qy, qz, qw)</span>
+                <strong>(−0.7071, 0, 0, 0.7071)</strong>
+                <span class="result-sub">= −90° rotation about the X axis</span>
+              </div>
+            </div>
+
+            <div class="callout reveal" style="--d:230ms">
+              <span class="callout-tag">For IK</span>
+              <p>Home is a <b>singular</b> configuration (Jacobian rank 3 — wrist axes line up). The FK answer is still exact; this is a solver concern, not an FK error.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 04 · Team map -->
+  <section class="slide slide--paper" id="roles" data-title="Four roles, one FK" aria-hidden="true">
+    <div class="wrap">
+      <header class="slide-head">
+        <span class="kicker"><span class="kicker-num">04</span> Team map</span>
+        <span class="slide-tag">UR5 · Forward Kinematics</span>
+      </header>
+      <div class="slide-body">
+        <h2 class="h2--tight reveal">One FK, four roles.</h2>
+        <p class="lede-line reveal" style="--d:50ms">Each of us touches the same chain at a different point.</p>
+
+        <div class="pipeline reveal" style="--d:90ms" aria-label="Shared pipeline">
+          <span class="pipe-node">shared DH config</span><span class="pipe-arrow">→</span>
+          <span class="pipe-node">joint frames</span><span class="pipe-arrow">→</span>
+          <span class="pipe-node pipe-node--main">FK pose + Jacobian</span><span class="pipe-arrow">→</span>
+          <span class="pipe-node">simulator check · IK · UI</span>
+        </div>
+
+        <div class="roles-grid">
+          <article class="role-card role-card--1 reveal" style="--d:110ms">
+            <header class="role-head">
+              <span class="role-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h9"/><path d="M9 20v-4"/><circle cx="9" cy="13.5" r="2.2"/><path d="M10.8 12 15 8"/><circle cx="16" cy="7" r="2.2"/><path d="M17.8 8.2 20 11"/><circle cx="20.4" cy="11.6" r="1.3"/></svg>
+              </span>
+              <div>
+                <span class="role-label">01 · Simulation &amp; Forward Kinematics</span>
+                <h3>Alireza Saadatmand</h3>
+              </div>
+            </header>
+            <p>Owns the UR5 model, camera, and FK package. Each frame, the simulator compares <code>FK(q)</code> with PyBullet’s <code>tool0</code> pose.</p>
+            <footer class="role-foot"><span class="chip">simulation/</span><span class="chip">forward_kinematics/</span></footer>
+          </article>
+
+          <article class="role-card role-card--2 reveal" style="--d:150ms">
+            <header class="role-head">
+              <span class="role-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4.5 7.2v9.6L12 21l7.5-4.2V7.2L12 3Z"/><path d="M12 12 19.5 7.2M12 12 4.5 7.2M12 12v9"/><path d="M12 3v9" opacity=".45"/></svg>
+              </span>
+              <div>
+                <span class="role-label">02 · Math Core &amp; Orientation</span>
+                <h3>Abolfazl Shakeri</h3>
+              </div>
+            </header>
+            <p>Turns FK’s rotation block into a unit quaternion <code>(qx, qy, qz, qw)</code> and keeps SE(3) pose composition, incremental rotations, and orientation error consistent.</p>
+            <footer class="role-foot"><span class="chip">robotics/quaternion.py</span><span class="chip">robotics/transformations.py</span></footer>
+          </article>
+
+          <article class="role-card role-card--3 reveal" style="--d:190ms">
+            <header class="role-head">
+              <span class="role-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
+              </span>
+              <div>
+                <span class="role-label">03 · Real-time Inverse Kinematics</span>
+                <h3>Arash Gandomkar</h3>
+              </div>
+            </header>
+            <p>Uses the 6×6 geometric Jacobian from the same joint frames, checks candidate angles with FK, and handles joint limits, workspace bounds, and singularities like home.</p>
+            <footer class="role-foot"><span class="chip">robotics/inverse_kinematics.py</span></footer>
+          </article>
+
+          <article class="role-card role-card--4 reveal" style="--d:230ms">
+            <header class="role-head">
+              <span class="role-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 9h18"/><path d="M7 13h4M7 16h6"/><circle cx="17" cy="14.5" r="1.5"/></svg>
+              </span>
+              <div>
+                <span class="role-label">04 · UI &amp; System Integration</span>
+                <h3>Ali Kamali Far</h3>
+              </div>
+            </header>
+            <p>Connects controls, feedback, and status in one loop. The view shows FK pose and the FK-vs-PyBullet error; reset returns to <code>FK(q_home)</code>.</p>
+            <footer class="role-foot"><span class="chip">gui/</span><span class="chip">main.py</span><span class="chip">README.md</span></footer>
+          </article>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 05 · Verification -->
+  <section class="slide slide--paper" id="verify" data-title="Verification" aria-hidden="true">
+    <div class="wrap">
+      <header class="slide-head">
+        <span class="kicker"><span class="kicker-num">05</span> Verification</span>
+        <span class="slide-tag">UR5 · Forward Kinematics</span>
+      </header>
+      <div class="slide-body">
+        <h2 class="reveal">Two independent calculations.<br><span class="hl">One expected answer.</span></h2>
+
+        <div class="verify-grid">
+          <div class="verify-left">
+            <div class="dual-flow card reveal" style="--d:70ms">
+              <div class="path-row">
+                <span class="path-tag">Analytical FK</span>
+                <div class="path-code">q → <b>forward_kinematics(q)</b> → (p<sub>FK</sub>, q<sub>FK</sub>)</div>
+              </div>
+              <div class="path-row">
+                <span class="path-tag path-tag--alt">Simulator</span>
+                <div class="path-code">q → <b>PyBullet tool0</b> → (p<sub>sim</sub>, q<sub>sim</sub>)</div>
+              </div>
+              <div class="compare-row">
+                <span>every frame</span>
+                <div><b>|p<sub>FK</sub> − p<sub>sim</sub>|</b> in millimetres · orientation error in degrees</div>
+              </div>
+            </div>
+
+            <ul class="check-list reveal" style="--d:130ms">
+              <li><b>Shared geometry.</b> URDF and FK read the same DH, base, and tool values from <code>config/robot_config.py</code>.</li>
+              <li><b>Guarded input.</b> <code>validate_joint_angles</code> accepts exactly six finite joint angles in radians.</li>
+              <li><b>Live feedback.</b> <code>simulation/simulator.py</code> shows the FK pose and both errors in the sidebar on every tick.</li>
+            </ul>
+          </div>
+
+          <div class="verify-right reveal" style="--d:150ms">
+            <div class="metric-card">
+              <span class="label">FK vs PyBullet · verified configs</span>
+              <div class="metric"><strong>0.000</strong><span>mm · position error</span></div>
+              <div class="metric"><strong>0.00°</strong><span>orientation error</span></div>
+              <div class="metric-configs">
+                <span class="mc-label">Checked at</span>
+                <span>home pose</span>
+                <span>q = (0.4, −1.1, 0.7, −1.3, 0.9, 0.2)</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 06 · Code map -->
+  <section class="slide slide--paper" id="code" data-title="Code map" aria-hidden="true">
+    <div class="wrap">
+      <header class="slide-head">
+        <span class="kicker"><span class="kicker-num">06</span> Code map</span>
+        <span class="slide-tag">UR5 · Forward Kinematics</span>
+      </header>
+      <div class="slide-body">
+        <h2 class="reveal">Small modules.<br><span class="hl">One clear path.</span></h2>
+
+        <div class="code-grid">
+          <div class="file-table card reveal" style="--d:70ms">
+            <div class="file-row"><code>config/robot_config.py</code><span>DH table, base/tool offsets, home pose</span></div>
+            <div class="file-row"><code>forward_kinematics/dh.py</code><span>one joint transform A<sub>i</sub>(q<sub>i</sub>)</span></div>
+            <div class="file-row"><code>forward_kinematics/chain.py</code><span>multiply the chain → T and Pose</span></div>
+            <div class="file-row"><code>forward_kinematics/rotations.py</code><span>rotation matrix ↔ unit quaternion</span></div>
+            <div class="file-row"><code>forward_kinematics/jacobian.py</code><span>6×6 geometric Jacobian from the same frames</span></div>
+            <div class="file-row"><code>simulation/simulator.py</code><span>live FK ↔ PyBullet comparison</span></div>
+          </div>
+
+          <div class="run-col">
+            <div class="terminal reveal" style="--d:110ms">
+              <div class="terminal-head" aria-hidden="true">
+                <span class="term-dot"></span><span class="term-dot"></span><span class="term-dot"></span>
+                run it
+              </div>
+              <pre><code><span class="c"># 1 · see the live FK check in the app</span>
+python main.py
+
+<span class="c"># 2 · print FK pose + Jacobian</span>
+python -m robotics.forward_kinematics</code></pre>
+            </div>
+
+            <div class="snippet-card reveal" style="--d:160ms">
+              <span class="label">Use it directly</span>
+              <pre><code><span class="k">from</span> robotics.forward_kinematics <span class="k">import</span> forward_kinematics
+
+pose = forward_kinematics(q)
+<span class="c"># pose.position    → (x, y, z) m</span>
+<span class="c"># pose.orientation → (qx, qy, qz, qw)</span></code></pre>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 07 · Wrap-up -->
+  <section class="slide slide--dark" id="close" data-title="Takeaways" aria-hidden="true">
+    <div class="wrap">
+      <header class="slide-head">
+        <span class="kicker"><span class="kicker-num">07</span> Wrap-up</span>
+        <span class="slide-tag">UR5 · Forward Kinematics</span>
+      </header>
+      <div class="slide-body">
+        <div class="close-grid">
+          <div class="close-copy">
+            <h2 class="reveal">Three things to take with you.</h2>
+            <ol class="takeaways">
+              <li class="reveal" style="--d:80ms">
+                <span class="num">01</span>
+                <div>
+                  <h3>FK is a calculation, not a search.</h3>
+                  <p>Six joint angles go in; a position and orientation come out.</p>
+                </div>
+              </li>
+              <li class="reveal" style="--d:140ms">
+                <span class="num">02</span>
+                <div>
+                  <h3>Geometry lives in one place.</h3>
+                  <p>DH, base, and tool offsets come from <code>config/robot_config.py</code>. FK and PyBullet agree to 0.000 mm and 0.00°.</p>
+                </div>
+              </li>
+              <li class="reveal" style="--d:200ms">
+                <span class="num">03</span>
+                <div>
+                  <h3>Every role plugs into the same chain.</h3>
+                  <p>Simulate it, orient with it, verify IK with it, and show it clearly in the UI.</p>
+                </div>
+              </li>
+            </ol>
+          </div>
+
+          <div class="recap-card reveal" style="--d:160ms">
+            <span class="label">The whole deck, one more time</span>
+            <div class="recap-eq">
+              <span>q<sub>1…6</sub></span><span class="arr">→</span><b>FK</b><span class="arr">→</span><span>T<sub>base→tool</sub></span>
+            </div>
+            <div class="recap-split">
+              <div><span>Position</span><b>p in metres</b></div>
+              <div><span>Orientation</span><b>R → quaternion</b></div>
+            </div>
+            <div class="recap-foot">Shared by all four roles — and checked against the simulator.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<nav class="controls" aria-label="Slide controls">
+  <div class="controls-left" aria-hidden="true">
+    <kbd>←</kbd><kbd>→</kbd> navigate <span class="sep">·</span> <kbd>F</kbd> full screen
+  </div>
+  <div class="controls-center">
+    <button class="ctrl" id="prev" type="button" aria-label="Previous slide" disabled>
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg>
+    </button>
+    <span class="counter" aria-hidden="true"><span id="current">01</span><span class="slash">/</span><span id="total">08</span></span>
+    <div class="dots" id="dots" role="group" aria-label="Jump to slide"></div>
+    <button class="ctrl" id="next" type="button" aria-label="Next slide">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg>
+    </button>
+  </div>
+  <div class="controls-right">
+    <a class="fs-btn lang-link" href="forward-kinematics-presentation-fa.html" hreflang="fa" lang="fa" dir="rtl" aria-label="نمایش نسخهٔ فارسی">فارسی</a>
+    <button class="fs-btn" id="fullscreen" type="button" aria-label="Enter full screen">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2H2v4M10 2h4v4M6 14H2v-4M10 14h4v-4"/></svg>
+      <span id="fsLabel">Full screen</span>
+    </button>
+  </div>
+</nav>
+
+<div class="sr-only" id="liveRegion" aria-live="polite" aria-atomic="true"></div>
+
+<script>
+(() => {
+  "use strict";
+
+  const slides = Array.from(document.querySelectorAll(".slide"));
+  const deck = document.getElementById("deck");
+  const dotsWrap = document.getElementById("dots");
+  const prevBtn = document.getElementById("prev");
+  const nextBtn = document.getElementById("next");
+  const currentEl = document.getElementById("current");
+  const totalEl = document.getElementById("total");
+  const progressBar = document.getElementById("progressBar");
+  const fsBtn = document.getElementById("fullscreen");
+  const fsLabel = document.getElementById("fsLabel");
+  const liveRegion = document.getElementById("liveRegion");
+  const pad = (value) => String(value).padStart(2, "0");
+  let index = 0;
+
+  totalEl.textContent = pad(slides.length);
+
+  slides.forEach((slide, i) => {
+    slide.setAttribute("role", "group");
+    slide.setAttribute("aria-roledescription", "slide");
+    slide.setAttribute("aria-label", `${i + 1} of ${slides.length}: ${slide.dataset.title || "Slide"}`);
+
+    const dot = document.createElement("button");
+    dot.type = "button";
+    dot.className = "dot";
+    dot.setAttribute("aria-label", `Jump to slide ${i + 1}: ${slide.dataset.title || "Slide"}`);
+    dot.title = `${i + 1}. ${slide.dataset.title || "Slide"}`;
+    dot.addEventListener("click", () => go(i));
+    dotsWrap.appendChild(dot);
+  });
+
+  const dots = Array.from(dotsWrap.children);
+
+  function indexFromHash() {
+    const id = decodeURIComponent(location.hash.slice(1));
+    const found = slides.findIndex((slide) => slide.id === id);
+    return found >= 0 ? found : 0;
+  }
+
+  function go(target, options = {}) {
+    const next = Math.max(0, Math.min(slides.length - 1, target));
+    index = next;
+
+    slides.forEach((slide, i) => {
+      const active = i === index;
+      slide.classList.toggle("is-active", active);
+      slide.setAttribute("aria-hidden", String(!active));
+    });
+
+    dots.forEach((dot, i) => {
+      const active = i === index;
+      dot.classList.toggle("is-active", active);
+      if (active) dot.setAttribute("aria-current", "step");
+      else dot.removeAttribute("aria-current");
+    });
+
+    currentEl.textContent = pad(index + 1);
+    progressBar.style.transform = `scaleX(${(index + 1) / slides.length})`;
+    prevBtn.disabled = index === 0;
+    nextBtn.disabled = index === slides.length - 1;
+
+    if (options.hash !== false) {
+      history.replaceState(null, "", `#${slides[index].id}`);
+    }
+    document.title = index === 0
+      ? "Forward Kinematics · UR5 Virtual Teleoperation"
+      : `${slides[index].dataset.title} · Forward Kinematics`;
+
+    if (options.announce !== false) {
+      liveRegion.textContent = `Slide ${index + 1} of ${slides.length}: ${slides[index].dataset.title}`;
+    }
+  }
+
+  async function toggleFullscreen() {
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else if (document.documentElement.requestFullscreen) {
+        await document.documentElement.requestFullscreen();
+      }
+    } catch (error) {
+      /* Fullscreen can be blocked by browser policy; navigation still works. */
+    }
+  }
+
+  function syncFullscreenLabel() {
+    const active = Boolean(document.fullscreenElement);
+    fsLabel.textContent = active ? "Exit full screen" : "Full screen";
+    fsBtn.setAttribute("aria-label", active ? "Exit full screen" : "Enter full screen");
+  }
+
+  prevBtn.addEventListener("click", () => go(index - 1));
+  nextBtn.addEventListener("click", () => go(index + 1));
+  fsBtn.addEventListener("click", toggleFullscreen);
+  document.addEventListener("fullscreenchange", syncFullscreenLabel);
+
+  window.addEventListener("keydown", (event) => {
+    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+
+    const target = event.target;
+    const tag = target && target.tagName;
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (target && target.isContentEditable)) return;
+
+    const onControl = target && target.closest && target.closest("button, a");
+    if (onControl && (event.key === " " || event.key === "Enter")) return;
+
+    switch (event.key) {
+      case "ArrowRight":
+      case "PageDown":
+      case " ":
+        event.preventDefault();
+        go(index + 1);
+        break;
+      case "ArrowLeft":
+      case "PageUp":
+        event.preventDefault();
+        go(index - 1);
+        break;
+      case "Home":
+        event.preventDefault();
+        go(0);
+        break;
+      case "End":
+        event.preventDefault();
+        go(slides.length - 1);
+        break;
+      case "f":
+      case "F":
+        event.preventDefault();
+        toggleFullscreen();
+        break;
+      default:
+        break;
+    }
+  });
+
+  let touchStart = null;
+  deck.addEventListener("touchstart", (event) => {
+    if (event.touches.length !== 1) return;
+    const touch = event.touches[0];
+    touchStart = { x: touch.clientX, y: touch.clientY };
+  }, { passive: true });
+
+  deck.addEventListener("touchend", (event) => {
+    if (!touchStart) return;
+    const touch = event.changedTouches[0];
+    const dx = touch.clientX - touchStart.x;
+    const dy = touch.clientY - touchStart.y;
+    touchStart = null;
+    if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.6) {
+      go(index + (dx < 0 ? 1 : -1));
+    }
+  }, { passive: true });
+
+  window.addEventListener("hashchange", () => go(indexFromHash(), { hash: false }));
+
+  go(indexFromHash(), { hash: false, announce: false });
+  document.documentElement.dataset.ready = "true";
+})();
+</script>
+</body>
+</html>
