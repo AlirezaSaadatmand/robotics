@@ -15,6 +15,8 @@ Both views support the same mouse controls:
     - right/middle drag: pan the target
     - mouse wheel: zoom in / out
     - double click: reset the camera
+    - pick mode: a left click (without dragging) selects a point on a horizontal
+      plane through a given Z height and reports it through the pick callback
 """
 
 from __future__ import annotations
@@ -214,6 +216,8 @@ class RobotView(ttk.Frame):
     _MAX_DISTANCE = 5.0
     _MIN_PITCH = -85.0
     _MAX_PITCH = 85.0
+    _CLICK_SLOP_PX = 4
+    _SHIFT_STATE_MASK = 0x0001
 
     def __init__(
         self,
@@ -225,6 +229,7 @@ class RobotView(ttk.Frame):
         target: tuple[float, float, float] = (0.05, 0.0, 0.50),
         up: tuple[float, float, float] = (0.0, 0.0, 1.0),
         fov: float = 45.0,
+        on_pick=None,
     ) -> None:
         super().__init__(parent)
         self.width = int(width)
@@ -265,7 +270,11 @@ class RobotView(ttk.Frame):
 
         self._drag_mode: str | None = None
         self._last_mouse: tuple[int, int] = (0, 0)
+        self._press_origin: tuple[int, int] = (0, 0)
+        self._dragged = False
         self._low_res = False
+        self._pick_mode = False
+        self._on_pick = on_pick
 
         # Rendering backend state (selected lazily on the first render).
         self._egl_checked = False
@@ -298,7 +307,7 @@ class RobotView(ttk.Frame):
             14,
             self.height - 12,
             anchor="sw",
-            text="Drag: rotate  ·  Right-drag: pan  ·  Wheel: zoom  ·  Double-click: reset view",
+            text=self._hint_text(),
             fill="#f1f5f9",
             font=("TkDefaultFont", -7),
             tags="hint",
@@ -399,6 +408,106 @@ class RobotView(ttk.Frame):
         """Apply the camera to a native PyBullet view before rendering."""
         return None
 
+    # ------------------------------------------------------------------
+    # Mouse target picking (screen point -> world point on a Z plane)
+    # ------------------------------------------------------------------
+    @property
+    def pick_mode(self) -> bool:
+        """Whether a single left click picks a point instead of doing nothing."""
+        return self._pick_mode
+
+    def set_pick_mode(self, enabled: bool) -> None:
+        """Enable or disable click-to-pick mode."""
+        self._pick_mode = bool(enabled)
+        if self._canvas is None:
+            return
+        try:
+            self._canvas.configure(
+                cursor="crosshair" if self._pick_mode else "arrow"
+            )
+        except tk.TclError:
+            pass
+        self._canvas.itemconfigure(self._hint_id, text=self._hint_text())
+        width, height = self._display_size()
+        self._position_hint(width, height)
+
+    def set_pick_callback(self, callback) -> None:
+        """Set ``callback(x, y)`` invoked for picking clicks on this view."""
+        self._on_pick = callback
+
+    def _hint_text(self) -> str:
+        prefix = "Click: pick target  ·  " if self._pick_mode else ""
+        return (
+            prefix
+            + "Drag: rotate  ·  Right-drag: pan  ·  Wheel: zoom  ·  "
+            "Double-click: reset view"
+        )
+
+    def _dispatch_pick(self, x: int, y: int) -> None:
+        if self._on_pick is not None:
+            self._on_pick(float(x), float(y))
+
+    def screen_ray(self, x: float, y: float) -> tuple[np.ndarray, np.ndarray]:
+        """Return the world-space ``(origin, direction)`` of a view pixel."""
+        width, height = self._display_size()
+        if width <= 1 or height <= 1:
+            raise ValueError("Robot view has no size yet.")
+        eye, target = self._eye_and_target()
+        forward = target - eye
+        forward_norm = float(np.linalg.norm(forward))
+        if forward_norm <= 1e-9:
+            raise ValueError("Camera position and target coincide.")
+        forward /= forward_norm
+        right = np.cross(forward, np.asarray(self._up, dtype=float))
+        right_norm = float(np.linalg.norm(right))
+        if right_norm <= 1e-9:
+            raise ValueError("Camera up vector is parallel to view direction.")
+        right /= right_norm
+        camera_up = np.cross(right, forward)
+
+        aspect = float(width) / float(height)
+        ndc_x = 2.0 * float(x) / float(width) - 1.0
+        ndc_y = 1.0 - 2.0 * float(y) / float(height)
+        half_height = math.tan(math.radians(self._fov) / 2.0)
+        direction = (
+            forward
+            + right * (ndc_x * aspect * half_height)
+            + camera_up * (ndc_y * half_height)
+        )
+        norm = float(np.linalg.norm(direction))
+        if not math.isfinite(norm) or norm <= 1e-12:
+            raise ValueError("Could not compute a view ray.")
+        return eye, direction / norm
+
+    def pick_point(
+        self, x: float, y: float, *, plane_z: float = 0.0
+    ) -> tuple[float, float, float] | None:
+        """Intersect the view ray at pixel ``(x, y)`` with plane ``Z=plane_z``.
+
+        Returns a world-space ``(x, y, z)`` point, or ``None`` when the ray
+        does not hit the plane in front of the camera (for example the sky).
+        """
+        try:
+            plane_height = float(plane_z)
+        except (TypeError, ValueError):
+            return None
+        if not math.isfinite(plane_height):
+            return None
+        try:
+            origin, direction = self.screen_ray(x, y)
+        except (ValueError, np.linalg.LinAlgError):
+            return None
+        dz = float(direction[2])
+        if abs(dz) < 1e-9:
+            return None
+        distance = (plane_height - float(origin[2])) / dz
+        if not math.isfinite(distance) or distance <= 0.0:
+            return None
+        point = origin + distance * direction
+        if not np.all(np.isfinite(point)):
+            return None
+        return (float(point[0]), float(point[1]), float(point[2]))
+
     def _bind_mouse_controls(self) -> None:
         canvas = self._canvas
         canvas.bind("<ButtonPress-1>", self._on_orbit_start)
@@ -427,6 +536,8 @@ class RobotView(ttk.Frame):
     def _on_orbit_start(self, event) -> str | None:
         self._focus_window()
         self._drag_mode = "orbit"
+        self._press_origin = (int(event.x), int(event.y))
+        self._dragged = False
         self._last_mouse = (int(event.x), int(event.y))
         self._set_low_res(True)
         self._canvas.configure(cursor="fleur")
@@ -435,6 +546,8 @@ class RobotView(ttk.Frame):
     def _on_pan_start(self, event) -> str | None:
         self._focus_window()
         self._drag_mode = "pan"
+        self._press_origin = (int(event.x), int(event.y))
+        self._dragged = True
         self._last_mouse = (int(event.x), int(event.y))
         self._set_low_res(True)
         self._canvas.configure(cursor="fleur")
@@ -443,9 +556,15 @@ class RobotView(ttk.Frame):
     def _on_orbit_drag(self, event) -> str | None:
         if self._drag_mode != "orbit":
             return None
-        dx = int(event.x) - self._last_mouse[0]
-        dy = int(event.y) - self._last_mouse[1]
-        self._last_mouse = (int(event.x), int(event.y))
+        x, y = int(event.x), int(event.y)
+        if max(
+            abs(x - self._press_origin[0]),
+            abs(y - self._press_origin[1]),
+        ) > self._CLICK_SLOP_PX:
+            self._dragged = True
+        dx = x - self._last_mouse[0]
+        dy = y - self._last_mouse[1]
+        self._last_mouse = (x, y)
         if dx or dy:
             self.orbit(
                 -dx * self._ORBIT_SENSITIVITY,
@@ -463,22 +582,38 @@ class RobotView(ttk.Frame):
             self.pan_by_pixels(dx, dy)
         return "break"
 
-    def _on_drag_end(self, _event) -> str | None:
+    def _on_drag_end(self, event) -> str | None:
         if self._drag_mode is None:
             return None
+        was_orbit = self._drag_mode == "orbit"
         self._drag_mode = None
         try:
-            self._canvas.configure(cursor="arrow")
+            self._canvas.configure(
+                cursor="crosshair" if self._pick_mode else "arrow"
+            )
         except tk.TclError:
             pass
         self._set_low_res(False)
+        if was_orbit and not self._dragged:
+            try:
+                button = int(getattr(event, "num", 1))
+            except (TypeError, ValueError):
+                button = 1
+            state = int(getattr(event, "state", 0) or 0)
+            shift_held = bool(state & self._SHIFT_STATE_MASK)
+            if button == 1 and (self._pick_mode or shift_held):
+                self._dispatch_pick(int(event.x), int(event.y))
+        self._dragged = False
         return "break"
 
     def _on_double_click(self, _event) -> str | None:
         self._drag_mode = None
+        self._dragged = False
         self._set_low_res(False)
         try:
-            self._canvas.configure(cursor="arrow")
+            self._canvas.configure(
+                cursor="crosshair" if self._pick_mode else "arrow"
+            )
         except tk.TclError:
             pass
         self.reset_view()
@@ -784,6 +919,8 @@ class NativeRobotView(RobotView):
         self._native_drag_mode: str | None = None
         self._native_last_mouse: tuple[int, int] = (0, 0)
         self._native_press_origin: tuple[int, int] = (0, 0)
+        self._native_dragged = False
+        self._native_click_suppressed = False
         self._last_click_time = -1.0
         self._last_click_pos: tuple[int, int] = (0, 0)
 
@@ -1025,6 +1162,38 @@ class NativeRobotView(RobotView):
         )
         self.apply_camera(self._native_client)
 
+    def screen_ray(self, x: float, y: float) -> tuple[np.ndarray, np.ndarray]:
+        """Unproject a view pixel using PyBullet's actual debug camera matrices."""
+        if self._native_client is not None:
+            try:
+                camera = bullet.getDebugVisualizerCamera(
+                    physicsClientId=self._native_client
+                )
+                view = np.asarray(camera[2], dtype=float).reshape(4, 4).T
+                projection = np.asarray(camera[3], dtype=float).reshape(4, 4).T
+                width, height = self._display_size()
+                if width <= 1 or height <= 1:
+                    raise ValueError("Robot view has no size yet.")
+                ndc_x = 2.0 * float(x) / float(width) - 1.0
+                ndc_y = 1.0 - 2.0 * float(y) / float(height)
+                inverse = np.linalg.inv(projection @ view)
+                near_h = inverse @ np.array([ndc_x, ndc_y, -1.0, 1.0])
+                far_h = inverse @ np.array([ndc_x, ndc_y, 1.0, 1.0])
+                if abs(float(near_h[3])) < 1e-12 or abs(float(far_h[3])) < 1e-12:
+                    raise ValueError("Degenerate camera projection.")
+                near = near_h[:3] / near_h[3]
+                far = far_h[:3] / far_h[3]
+                direction = far - near
+                norm = float(np.linalg.norm(direction))
+                if not np.all(np.isfinite(near)) or not math.isfinite(norm):
+                    raise ValueError("Invalid camera matrices.")
+                if norm <= 1e-12:
+                    raise ValueError("Degenerate camera ray.")
+                return near, direction / norm
+            except Exception:
+                pass
+        return super().screen_ray(x, y)
+
     def apply_camera(self, client_id: int) -> None:
         """Push the displayed orbit camera state to PyBullet's visualizer."""
         if self._native_client is None and client_id is None:
@@ -1165,23 +1334,46 @@ class NativeRobotView(RobotView):
                 <= self._CLICK_SLOP_PX
             ):
                 self._native_drag_mode = None
+                self._native_click_suppressed = True
+                self._native_dragged = True
                 self._last_click_time = -1.0
                 self.reset_view()
                 return
             self._last_click_time = now
             self._last_click_pos = (x, y)
             self._native_drag_mode = "orbit"
+            self._native_dragged = False
+            self._native_click_suppressed = False
         elif detail in (2, 3):
             self._last_click_time = -1.0
             self._native_drag_mode = "pan"
+            self._native_dragged = True
+            self._native_click_suppressed = False
         else:
             return
         self._native_last_mouse = (x, y)
         self._native_press_origin = (x, y)
 
     def _on_x_button_release(self, event) -> None:
-        if int(event.detail) in (1, 2, 3):
-            self._native_drag_mode = None
+        detail = int(event.detail)
+        if detail not in (1, 2, 3):
+            return
+        drag_mode = self._native_drag_mode
+        is_click = (
+            detail == 1
+            and drag_mode == "orbit"
+            and not self._native_dragged
+            and not self._native_click_suppressed
+        )
+        self._native_drag_mode = None
+        self._native_dragged = False
+        self._native_click_suppressed = False
+        if not is_click:
+            return
+        state = int(getattr(event, "state", 0) or 0)
+        shift_held = bool(X is not None and state & X.ShiftMask)
+        if self._pick_mode or shift_held:
+            self._dispatch_pick(int(event.event_x), int(event.event_y))
 
     def _on_x_motion(self, event) -> None:
         if self._native_drag_mode is None:
@@ -1195,6 +1387,7 @@ class NativeRobotView(RobotView):
         ox, oy = self._native_press_origin
         if max(abs(x - ox), abs(y - oy)) > self._CLICK_SLOP_PX:
             self._last_click_time = -1.0
+            self._native_dragged = True
         if self._native_drag_mode == "orbit":
             self.orbit(
                 -dx * self._ORBIT_SENSITIVITY,
