@@ -36,6 +36,12 @@ renderer otherwise) and scales frames smoothly with Pillow.
 - Right-drag or middle-drag: pan the view.
 - Mouse wheel: zoom in / out with a short eased transition.
 - Double-click: smoothly reset the camera to its default view.
+- Tick **Pick with mouse** and single-click in the view to pick an
+  end-effector target with the mouse. The click ray is intersected with a
+  horizontal plane at the **Pick Z (m)** height (0.50 m by default), the X/Y/Z
+  fields are filled, and IK commands the arm to that point. Dragging still
+  orbits the camera; hold **Shift** while clicking to pick without toggling the
+  option.
 
 The sidebar also reports the forward-kinematics tool pose and compares it with
 the PyBullet model in real time. The complete Persian documentation (derivation,
