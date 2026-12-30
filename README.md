@@ -111,7 +111,15 @@ The inverse kinematics solver should handle invalid or unreachable target poses 
 │   │   ├── rotations.py         Rotation/quaternion/pose conversions
 │   │   ├── chain.py             Frame chain and tool pose
 │   │   └── jacobian.py          Geometric Jacobian
-│   └── inverse_kinematics.py      Target pose to joint angles
+│   └── inverse_kinematics/        Modular IK package (same import path)
+│       ├── __init__.py            Public API
+│       ├── parameters.py          Solver defaults and workspace bounds
+│       ├── validation.py          Target, limit, and option validation
+│       ├── result.py              IK result and joint-angle types
+│       ├── least_squares.py       Damped least-squares step and pose errors
+│       ├── restarts.py            Deterministic fallback seeds
+│       ├── solver.py              Full-pose, position-only, and target solvers
+│       └── interface.py           Kinematics interface adapter and wrappers
 └── simulation/
     ├── robot_model.py            UR5 model loading
     ├── simulator.py              Single-window simulator, scene, and loop
@@ -142,5 +150,5 @@ python main.py
 | :--- | :--- | :--- | :--- |
 | **Member 1** (علیرضا سعادتمند) | **Simulator & Forward Kinematics** | Set up the 3D simulation environment (UR5 model), camera, and joint angle updates (Chapter 3) | `simulation/`, `robotics/forward_kinematics/` |
 | **Member 2** (ابوالفضل شاکری) | **Math Core & Orientation** | Implement quaternion and $SE(3)$ transformations, incremental rotations, and gimbal lock prevention (Chapter 2) | `robotics/quaternion.py`, `robotics/transformations.py` |
-| **Member 3** (آرش گندم کار) | **Real-Time Inverse Kinematics** | Compute joint angles from the target pose in real time and handle workspace limits and singularities (Chapter 4) | `robotics/inverse_kinematics.py` |
+| **Member 3** (آرش گندم کار) | **Real-Time Inverse Kinematics** | Compute joint angles from the target pose in real time and handle workspace limits and singularities (Chapter 4) | `robotics/inverse_kinematics/` |
 | **Member 4** (علی کمالی فر, `ali-kmli`) | **UI & System Integration** | Build the Tkinter GUI (sliders and keyboard controls), main control loop, and final documentation | `gui/`, `main.py` |

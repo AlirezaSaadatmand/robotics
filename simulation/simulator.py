@@ -1,9 +1,18 @@
-"""Real-time UR5 simulator with an embedded robot view and WASD controller.
+"""Real-time UR5 simulator with an embedded robot view and teleoperation controls.
 
 Run ``python main.py`` to open a single Tkinter window: the rendered UR5 view
-fills most of the window and the controller sidebar occupies a narrow strip on
-the right.  ``W``/``S`` jog the active joint smoothly (hold for continuous
-motion), ``A``/``D`` select a joint, and ``R`` resets to the home
+fills most of the window, an end-effector X/Y/Z target bar sits above it, and
+the joint controller sidebar occupies a narrow strip on the right.  As you type
+an X/Y/Z target, a color-coded marker in the 3D view shows the selected point
+(orange while checking, green when reachable, red when no IK solution exists)
+and live IK status is shown in the target bar.  Press ``Move`` to send the IK
+joint goal to the controller; the arm then moves smoothly toward that position,
+keeping the current tool orientation when possible and adjusting orientation
+otherwise.  Alternatively tick ``Pick with mouse`` and click a point in the
+view: the click is intersected with a horizontal plane at the ``Pick Z (m)``
+height, fills X/Y/Z, and commands the arm there (hold Shift to pick without
+toggling the option).  ``W``/``S`` jog the active joint smoothly (hold for
+continuous motion), ``A``/``D`` select a joint, and ``R`` resets to the home
 configuration.  Drag with the left mouse button to orbit the camera,
 right-drag to pan, use the wheel to zoom, and double-click to reset the view.
 The simulation loop advances the robot in real time and shows the
@@ -12,6 +21,8 @@ forward-kinematics tool pose beside PyBullet's simulated tool pose.
 
 from __future__ import annotations
 
+import queue
+import threading
 from math import degrees
 from time import perf_counter
 from typing import Sequence
@@ -27,6 +38,7 @@ from config.robot_config import (
 )
 from robotics import quaternion as quat
 from robotics.forward_kinematics import forward_kinematics
+from robotics.inverse_kinematics import solve_target_position
 from simulation.robot_controller import RobotController
 from simulation.robot_model import RobotModel
 
@@ -197,6 +209,173 @@ def _update_tool_axes(
         )
 
 
+_TARGET_MARKER_COLORS = {
+    "checking": (1.0, 0.62, 0.05, 0.95),
+    "reachable": (0.10, 0.85, 0.35, 0.95),
+    "unreachable": (0.95, 0.15, 0.15, 0.95),
+}
+_TARGET_MARKER_STATE_CODES = {
+    "checking": 1.0,
+    "reachable": 2.0,
+    "unreachable": 3.0,
+}
+_TARGET_MARKER_HIDDEN_POSITION = (0.0, 0.0, -10.0)
+
+
+class _TargetMarker:
+    """Visual-only XYZ target marker rendered in both PyBullet view backends."""
+
+    def __init__(self, client_id: int) -> None:
+        self.client_id = client_id
+        self._visible = False
+        self._state = "checking"
+        self._position = _TARGET_MARKER_HIDDEN_POSITION
+        hidden = list(_TARGET_MARKER_HIDDEN_POSITION)
+        color = list(_TARGET_MARKER_COLORS["checking"])
+
+        def make_body(shape_id: int) -> int:
+            return bullet.createMultiBody(
+                baseMass=0.0,
+                baseVisualShapeIndex=shape_id,
+                basePosition=hidden,
+                physicsClientId=client_id,
+            )
+
+        sphere_shape = bullet.createVisualShape(
+            bullet.GEOM_SPHERE,
+            radius=0.022,
+            rgbaColor=color,
+            specularColor=[0.4, 0.4, 0.4],
+            physicsClientId=client_id,
+        )
+        self._sphere = make_body(sphere_shape)
+
+        axis_half = 0.055
+        axis_thickness = 0.0045
+        self._axes: list[int] = []
+        for half_extents in (
+            (axis_half, axis_thickness, axis_thickness),
+            (axis_thickness, axis_half, axis_thickness),
+            (axis_thickness, axis_thickness, axis_half),
+        ):
+            shape = bullet.createVisualShape(
+                bullet.GEOM_BOX,
+                halfExtents=list(half_extents),
+                rgbaColor=color,
+                physicsClientId=client_id,
+            )
+            self._axes.append(make_body(shape))
+
+        disc_shape = bullet.createVisualShape(
+            bullet.GEOM_CYLINDER,
+            radius=0.035,
+            length=0.004,
+            rgbaColor=color,
+            physicsClientId=client_id,
+        )
+        self._disc = make_body(disc_shape)
+        self._bodies = [self._sphere, *self._axes, self._disc]
+        self._line_id = -1
+        try:
+            self._line_id = bullet.addUserDebugLine(
+                hidden,
+                hidden,
+                color[:3],
+                lineWidth=2.0,
+                lifeTime=0.0,
+                physicsClientId=client_id,
+            )
+        except Exception:
+            self._line_id = -1
+
+    @property
+    def scene_key(self) -> tuple[float, ...]:
+        """Hashable state included in software-render dirty checks."""
+        if not self._visible:
+            return (0.0,)
+        x, y, z = self._position
+        return (
+            1.0,
+            round(x, 4),
+            round(y, 4),
+            round(z, 4),
+            _TARGET_MARKER_STATE_CODES.get(self._state, 0.0),
+        )
+
+    def show(self, position: Sequence[float], state: str = "checking") -> None:
+        x, y, z = (float(value) for value in position)
+        color = list(_TARGET_MARKER_COLORS.get(state, _TARGET_MARKER_COLORS["checking"]))
+        self._visible = True
+        self._state = state
+        self._position = (x, y, z)
+        try:
+            for body in (self._sphere, *self._axes):
+                bullet.resetBasePositionAndOrientation(
+                    body,
+                    [x, y, z],
+                    [0.0, 0.0, 0.0, 1.0],
+                    physicsClientId=self.client_id,
+                )
+                bullet.changeVisualShape(
+                    body,
+                    -1,
+                    rgbaColor=color,
+                    physicsClientId=self.client_id,
+                )
+            disc_z = 0.004
+            bullet.resetBasePositionAndOrientation(
+                self._disc,
+                [x, y, disc_z],
+                [0.0, 0.0, 0.0, 1.0],
+                physicsClientId=self.client_id,
+            )
+            bullet.changeVisualShape(
+                self._disc,
+                -1,
+                rgbaColor=color,
+                physicsClientId=self.client_id,
+            )
+            if self._line_id >= 0:
+                bullet.addUserDebugLine(
+                    [x, y, z],
+                    [x, y, disc_z],
+                    color[:3],
+                    lineWidth=2.0,
+                    lifeTime=0.0,
+                    replaceItemUniqueId=self._line_id,
+                    physicsClientId=self.client_id,
+                )
+        except Exception:
+            pass
+
+    def hide(self) -> None:
+        if not self._visible:
+            return
+        self._visible = False
+        hidden = list(_TARGET_MARKER_HIDDEN_POSITION)
+        color = _TARGET_MARKER_COLORS["checking"][:3]
+        try:
+            for body in self._bodies:
+                bullet.resetBasePositionAndOrientation(
+                    body,
+                    hidden,
+                    [0.0, 0.0, 0.0, 1.0],
+                    physicsClientId=self.client_id,
+                )
+            if self._line_id >= 0:
+                bullet.addUserDebugLine(
+                    hidden,
+                    hidden,
+                    color,
+                    lineWidth=2.0,
+                    lifeTime=0.0,
+                    replaceItemUniqueId=self._line_id,
+                    physicsClientId=self.client_id,
+                )
+        except Exception:
+            pass
+
+
 def _format_feedback(
     model: RobotModel,
     controller: RobotController,
@@ -291,6 +470,7 @@ def _run_with_gui(max_steps: int | None) -> None:
     from tkinter import ttk
 
     from gui.joint_controls import create_joint_controls
+    from gui.target_controls import create_target_controls
     from gui.robot_view import (
         NativeRobotView,
         RobotView,
@@ -343,27 +523,284 @@ def _run_with_gui(max_steps: int | None) -> None:
         screen_w = window.winfo_screenwidth()
         screen_h = window.winfo_screenheight()
         win_w = min(1240, max(920, screen_w - 80))
-        win_h = min(800, max(660, screen_h - 100))
+        win_h = min(920, max(660, screen_h - 100))
         pos_x = max(0, (screen_w - win_w) // 2)
         pos_y = max(0, (screen_h - win_h) // 2)
         window.geometry(f"{win_w}x{win_h}+{pos_x}+{pos_y}")
 
-        # The robot view takes all remaining space; the controller sidebar has
-        # a fixed narrow width on the right.
+        # The end-effector target bar sits above the robot view on the left.
+        # The controller sidebar spans the full height on the right so adding
+        # the target bar does not squeeze the existing joint controls.
         window.grid_columnconfigure(0, weight=1, minsize=520)
         window.grid_columnconfigure(1, weight=0)
-        window.grid_rowconfigure(0, weight=1)
+        window.grid_rowconfigure(0, weight=0)
+        window.grid_rowconfigure(1, weight=1)
+
+        home_pose = forward_kinematics(model.get_joint_positions())
+        target_panel = None
+        robot_view = None
+        view_help_label: ttk.Label | None = None
+        pick_enabled = False
+        target_marker: _TargetMarker | None = None
+        preview_requests: queue.Queue = queue.Queue()
+        preview_results: queue.Queue = queue.Queue()
+        preview_generation = 0
+        preview_after_id = None
+        preview_cache: dict[tuple[float, float, float], tuple[tuple[float, ...], object]] = {}
+
+        def _preview_worker():
+            """Run live IK preview checks off the Tk main thread."""
+            while True:
+                item = preview_requests.get()
+                if item is None:
+                    return
+                # Only the newest queued request matters.
+                while True:
+                    try:
+                        newer = preview_requests.get_nowait()
+                    except queue.Empty:
+                        break
+                    if newer is None:
+                        return
+                    item = newer
+                generation, position, joints_snapshot, orientation = item
+                try:
+                    result = solve_target_position(
+                        position,
+                        joints_snapshot,
+                        preferred_orientation=orientation,
+                        max_iterations=60,
+                    )
+                except Exception as exc:
+                    preview_results.put(
+                        (generation, position, joints_snapshot, None, str(exc))
+                    )
+                else:
+                    preview_results.put(
+                        (generation, position, joints_snapshot, result, None)
+                    )
+
+        def request_preview(position):
+            """Show the entered point immediately and check IK after a pause."""
+            nonlocal preview_generation, preview_after_id
+            preview_generation += 1
+            generation = preview_generation
+            if preview_after_id is not None:
+                try:
+                    window.after_cancel(preview_after_id)
+                except Exception:
+                    pass
+                preview_after_id = None
+            if target_marker is None:
+                return
+            if position is None:
+                target_marker.hide()
+                if target_panel is not None:
+                    target_panel.set_status("Enter a valid X, Y, Z target in metres")
+                return
+
+            target_marker.show(position, "checking")
+            if target_panel is not None:
+                target_panel.set_status("Checking target…")
+
+            def launch_preview():
+                nonlocal preview_after_id
+                preview_after_id = None
+                if generation != preview_generation:
+                    return
+                joints_snapshot = model.get_joint_positions()
+                orientation = forward_kinematics(joints_snapshot).orientation
+                preview_requests.put(
+                    (
+                        generation,
+                        tuple(float(value) for value in position),
+                        joints_snapshot,
+                        orientation,
+                    )
+                )
+
+            preview_after_id = window.after(250, launch_preview)
+
+        def apply_preview_results():
+            """Update marker and status from completed background previews."""
+            while True:
+                try:
+                    (
+                        generation,
+                        position,
+                        joints_snapshot,
+                        result,
+                        error,
+                    ) = preview_results.get_nowait()
+                except queue.Empty:
+                    break
+                if error is not None or result is None:
+                    if generation == preview_generation and target_marker is not None:
+                        target_marker.show(position, "unreachable")
+                        if target_panel is not None:
+                            target_panel.set_status(f"Target error: {error}")
+                    continue
+                if len(preview_cache) >= 32:
+                    preview_cache.pop(next(iter(preview_cache)))
+                preview_cache[tuple(position)] = (tuple(joints_snapshot), result)
+                if generation != preview_generation:
+                    continue
+                if target_marker is not None:
+                    target_marker.show(
+                        position, "reachable" if result.success else "unreachable"
+                    )
+                if target_panel is not None:
+                    if result.success:
+                        if result.position_only:
+                            target_panel.set_status(
+                                "Preview: reachable — press Move "
+                                "(orientation adjusts)"
+                            )
+                        else:
+                            target_panel.set_status(
+                                "Preview: reachable — press Move"
+                            )
+                    else:
+                        target_panel.set_status(
+                            "Preview: no IK solution — "
+                            f"{result.position_error * 1000.0:.1f} mm off"
+                        )
+
+        def handle_target_position(position):
+            """Solve IK for the entered X/Y/Z and command the robot there."""
+            nonlocal preview_generation, preview_after_id
+            preview_generation += 1
+            if preview_after_id is not None:
+                try:
+                    window.after_cancel(preview_after_id)
+                except Exception:
+                    pass
+                preview_after_id = None
+            position_key = tuple(float(value) for value in position)
+            try:
+                current_joints = model.get_joint_positions()
+                current_pose = forward_kinematics(current_joints)
+                result = None
+                cached = preview_cache.get(position_key)
+                if cached is not None:
+                    cached_joints, cached_result = cached
+                    if all(
+                        abs(float(a) - float(b)) <= 1e-6
+                        for a, b in zip(cached_joints, current_joints)
+                    ):
+                        result = cached_result
+                if result is None:
+                    result = solve_target_position(
+                        position_key,
+                        current_joints,
+                        preferred_orientation=current_pose.orientation,
+                        max_iterations=60,
+                    )
+            except Exception as exc:
+                controller.reject(f"Target rejected: {exc}")
+                if target_marker is not None:
+                    target_marker.hide()
+                return f"Target rejected: {exc}"
+
+            if not result.success:
+                controller.reject("IK failed; keeping the last accepted goal")
+                if target_marker is not None:
+                    target_marker.show(position_key, "unreachable")
+                return (
+                    "No IK solution — previous goal kept "
+                    f"({result.position_error * 1000.0:.1f} mm off)"
+                )
+
+            if not controller.apply_ik_result(result.joints):
+                if target_marker is not None:
+                    target_marker.show(position_key, "unreachable")
+                return f"Controller rejected solution: {controller.last_error}"
+
+            if target_marker is not None:
+                target_marker.show(position_key, "reachable")
+            if result.position_only:
+                return (
+                    f"Moving to X={position[0]:.3f}, Y={position[1]:.3f}, "
+                    f"Z={position[2]:.3f} m (orientation adjusts)"
+                )
+            return (
+                f"Moving to X={position[0]:.3f}, Y={position[1]:.3f}, "
+                f"Z={position[2]:.3f} m"
+            )
+
+        def view_help_text() -> str:
+            lines = []
+            if pick_enabled:
+                lines.append("Pick mode: click view to set target · drag orbits")
+            lines.append("View: left-drag orbit · right/middle-drag pan")
+            lines.append("Wheel zoom · double-click reset")
+            return "\n".join(lines)
+
+        def handle_pick_mode(enabled):
+            nonlocal pick_enabled
+            pick_enabled = bool(enabled)
+            if robot_view is not None:
+                robot_view.set_pick_mode(pick_enabled)
+            try:
+                plane_z = target_panel.get_pick_plane_z()
+            except Exception:
+                plane_z = 0.50
+            if target_panel is not None:
+                if pick_enabled:
+                    target_panel.set_status(
+                        "Pick mode ON — click the view to choose a point on "
+                        f"Z={plane_z:.2f} m (drag still orbits)"
+                    )
+                else:
+                    target_panel.set_status(
+                        "Pick mode off — enter X/Y/Z or press Move"
+                    )
+            if view_help_label is not None:
+                view_help_label.configure(text=view_help_text())
+
+        def handle_pick_point(x, y):
+            if target_panel is None or robot_view is None:
+                return
+            try:
+                plane_z = target_panel.get_pick_plane_z()
+            except ValueError as exc:
+                target_panel.set_status(f"Invalid pick plane Z: {exc}")
+                return
+            point = robot_view.pick_point(x, y, plane_z=plane_z)
+            if point is None:
+                target_panel.set_status(
+                    f"No pick on the Z={plane_z:.2f} m plane — "
+                    "click lower in the view"
+                )
+                return
+            target_panel.set_position(point)
+            target_panel.submit()
+
+        target_panel = create_target_controls(
+            window,
+            initial_position=home_pose.position,
+            on_target=handle_target_position,
+            on_preview=request_preview,
+            on_pick_mode_change=handle_pick_mode,
+        )
+        target_panel.grid(
+            row=0, column=0, sticky="ew", padx=(10, 4), pady=(8, 0)
+        )
 
         robot_view = (
             NativeRobotView(window, width=880, height=760)
             if use_native
             else RobotView(window, width=880, height=760)
         )
-        robot_view.grid(row=0, column=0, sticky="nsew")
+        robot_view.set_pick_callback(handle_pick_point)
+        robot_view.set_pick_mode(pick_enabled)
+        robot_view.grid(row=1, column=0, sticky="nsew")
 
         sidebar = ttk.Frame(window, width=340)
         sidebar.pack_propagate(False)
-        sidebar.grid(row=0, column=1, sticky="ns", padx=(8, 10), pady=10)
+        sidebar.grid(
+            row=0, column=1, rowspan=2, sticky="ns", padx=(8, 10), pady=10
+        )
 
         joint_limits_deg = tuple(
             (degrees(lower), degrees(upper))
@@ -376,6 +813,9 @@ def _run_with_gui(max_steps: int | None) -> None:
 
         def handle_reset():
             controller.reset()
+            if target_panel is not None:
+                target_panel.set_position(home_pose.position)
+                target_panel.set_status("Reset to home pose")
 
         control_panel = create_joint_controls(
             sidebar,
@@ -398,18 +838,16 @@ def _run_with_gui(max_steps: int | None) -> None:
         )
         feedback_label.pack(fill="x", anchor="w")
 
-        ttk.Label(
+        view_help_label = ttk.Label(
             sidebar,
-            text=(
-                "View: left-drag orbit · right/middle-drag pan\n"
-                "Wheel zoom · double-click reset"
-            ),
+            text=view_help_text(),
             padding=(4, 8, 4, 4),
             justify="left",
             wraplength=312,
             font=("TkDefaultFont", -7),
             foreground="#64748b",
-        ).pack(fill="x", anchor="w")
+        )
+        view_help_label.pack(fill="x", anchor="w")
 
         if use_native:
             try:
@@ -435,8 +873,21 @@ def _run_with_gui(max_steps: int | None) -> None:
                 setup_camera(client_id)
                 use_native = False
                 robot_view = RobotView(window, width=880, height=760)
-                robot_view.grid(row=0, column=0, sticky="nsew")
+                robot_view.set_pick_callback(handle_pick_point)
+                robot_view.set_pick_mode(pick_enabled)
+                robot_view.grid(row=1, column=0, sticky="nsew")
                 window.update_idletasks()
+
+        target_marker = _TargetMarker(client_id)
+        threading.Thread(
+            target=_preview_worker, name="ur5-ik-preview", daemon=True
+        ).start()
+        try:
+            initial_position = target_panel.get_position()
+        except ValueError:
+            request_preview(None)
+        else:
+            request_preview(initial_position)
 
         running = True
         step_index = 0
@@ -452,6 +903,10 @@ def _run_with_gui(max_steps: int | None) -> None:
             if not running:
                 return
             running = False
+            try:
+                preview_requests.put_nowait(None)
+            except Exception:
+                pass
             # Disconnect PyBullet before Tk destroys the host frame so the
             # embedded OpenGL window is shut down cleanly by PyBullet.
             if client_id is not None and bullet.isConnected(client_id):
@@ -467,6 +922,7 @@ def _run_with_gui(max_steps: int | None) -> None:
 
         def update_ui():
             nonlocal last_feedback, last_render_joints, render_failed
+            apply_preview_results()
             joints = model.get_joint_positions()
             control_panel.update_joint_angles(joints, controller.goal_joints)
             moving_visually = last_render_joints is not None and any(
@@ -474,8 +930,13 @@ def _run_with_gui(max_steps: int | None) -> None:
                 for a, b in zip(joints, last_render_joints)
             )
             # Quantize the visual key to 1e-3 rad (~0.06 deg, sub-pixel) so
-            # tiny settling motion does not force unnecessary redraws.
-            visual_key = tuple(round(value, 3) for value in joints)
+            # tiny settling motion does not force unnecessary redraws.  The
+            # target marker contributes to the key so software view updates
+            # when the preview point moves or changes color.
+            marker_key = (
+                target_marker.scene_key if target_marker is not None else (0.0,)
+            )
+            visual_key = tuple(round(value, 3) for value in joints) + marker_key
             try:
                 robot_view.render(
                     client_id, scene_key=visual_key, moving=moving_visually
